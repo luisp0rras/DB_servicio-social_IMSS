@@ -20,7 +20,7 @@ from fastapi import FastAPI, Depends, HTTPException, status, Query, UploadFile, 
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from sqlalchemy.orm import Session
-from sqlalchemy import text, or_
+from sqlalchemy import text, or_, cast, String
 from .database import get_db, SessionLocal, engine
 from . import models, schemas
 
@@ -217,6 +217,26 @@ def parsear_anio_adquisicion(valor: Optional[str]) -> Optional[int]:
             return anio
     except (ValueError, TypeError):
         pass
+    return None
+
+def parsear_estatus_funcional(valor: Optional[str]) -> Optional[bool]:
+    """
+    Interpreta el estatus funcional de un equipo desde CSV o filtro:
+    - Vacío, 'null', 'sin información', 's/d', 'n/a' -> None (Sin información)
+    - 'SI', 'TRUE', '1', 'FUNCIONAL', 'ACTIVO', 'OPERATIVO' -> True (Funcional)
+    - 'NO', 'FALSE', '0', 'INACTIVO', 'FUERA DE SERVICIO', 'DAÑADO', 'BAJA' -> False (Inactivo)
+    """
+    if valor is None:
+        return None
+    if isinstance(valor, bool):
+        return valor
+    limpio = str(valor).strip().lower()
+    if not limpio or limpio in {"null", "none", "n/a", "s/d", "sin_info", "sin info", "sin informacion", "sin información", "-"}:
+        return None
+    if limpio in {"true", "1", "si", "sí", "t", "yes", "funcional", "activo", "operativo"}:
+        return True
+    if limpio in {"false", "0", "no", "f", "inactivo", "fuera de servicio", "no funcional", "dañado", "danado", "baja"}:
+        return False
     return None
 
 def formatear_identificador_equipo(nni: Optional[str], sn: Optional[str]) -> str:
@@ -777,8 +797,9 @@ def construir_consulta_equipos(
     id_proveedor: Optional[int] = None,
     area: Optional[str] = None,
     marca: Optional[str] = None,
+    anio_adquisicion: Optional[str] = None,
     garantia: Optional[bool] = None,
-    estatusfuncional: Optional[bool] = None,
+    estatusfuncional: Optional[str] = None,
     buscar_texto: Optional[str] = None
 ):
     """Aplica los filtros combinados tanto para la tabla en pantalla como para el reporte Excel."""
@@ -796,10 +817,22 @@ def construir_consulta_equipos(
         consulta = consulta.filter(models.Equipo.area.ilike(f"%{area}%"))
     if marca:
         consulta = consulta.filter(models.Equipo.marca.ilike(f"%{marca}%"))
+    if anio_adquisicion is not None and str(anio_adquisicion).strip():
+        anio_limpio = str(anio_adquisicion).strip().lower()
+        if anio_limpio in {"sin_info", "sin info", "sin informacion", "sin información", "null"}:
+            consulta = consulta.filter(models.Equipo.anio_adquisicion.is_(None))
+        else:
+            consulta = consulta.filter(cast(models.Equipo.anio_adquisicion, String).ilike(f"%{anio_limpio}%"))
     if garantia is not None:
         consulta = consulta.filter(models.Equipo.garantia == garantia)
-    if estatusfuncional is not None:
-        consulta = consulta.filter(models.Equipo.estatusfuncional == estatusfuncional)
+    if estatusfuncional is not None and str(estatusfuncional).strip():
+        est_limpio = str(estatusfuncional).strip().lower()
+        if est_limpio in {"true", "1", "si", "sí", "funcional"}:
+            consulta = consulta.filter(models.Equipo.estatusfuncional.is_(True))
+        elif est_limpio in {"false", "0", "no", "inactivo"}:
+            consulta = consulta.filter(models.Equipo.estatusfuncional.is_(False))
+        elif est_limpio in {"sin_info", "sin info", "sin informacion", "sin información", "null"}:
+            consulta = consulta.filter(models.Equipo.estatusfuncional.is_(None))
     if buscar_texto:
         consulta = consulta.filter(
             (models.Equipo.nombre_equipo.ilike(f"%{buscar_texto}%")) |
@@ -815,14 +848,15 @@ def filtrar_equipos(
     id_proveedor: Optional[int] = Query(None),
     area: Optional[str] = Query(None),
     marca: Optional[str] = Query(None),
+    anio_adquisicion: Optional[str] = Query(None),
     garantia: Optional[bool] = Query(None),
-    estatusfuncional: Optional[bool] = Query(None),
+    estatusfuncional: Optional[str] = Query(None),
     buscar_texto: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
     """Endpoint de consulta filtrada en tiempo real para el catálogo de equipos médicos."""
     return construir_consulta_equipos(
-        db, id_hospital, id_inventario, id_proveedor, area, marca, garantia, estatusfuncional, buscar_texto
+        db, id_hospital, id_inventario, id_proveedor, area, marca, anio_adquisicion, garantia, estatusfuncional, buscar_texto
     )
 
 @app.post("/equipos/", response_model=schemas.EquipoRespuesta, status_code=status.HTTP_201_CREATED, tags=["Equipos"])
@@ -980,14 +1014,15 @@ def exportar_equipos_excel(
     id_proveedor: Optional[int] = Query(None),
     area: Optional[str] = Query(None),
     marca: Optional[str] = Query(None),
+    anio_adquisicion: Optional[str] = Query(None),
     garantia: Optional[bool] = Query(None),
-    estatusfuncional: Optional[bool] = Query(None),
+    estatusfuncional: Optional[str] = Query(None),
     buscar_texto: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
     """Genera un archivo Excel (.xlsx) con diseño institucional IMSS según los filtros activos."""
     equipos = construir_consulta_equipos(
-        db, id_hospital, id_inventario, id_proveedor, area, marca, garantia, estatusfuncional, buscar_texto
+        db, id_hospital, id_inventario, id_proveedor, area, marca, anio_adquisicion, garantia, estatusfuncional, buscar_texto
     )
     hospitales = {h.id_hospital: f"{h.nombre} ({h.ciudad})" for h in db.query(models.Hospital).all()}
     proveedores = {p.id_proveedor: p.nombre_proveedor for p in db.query(models.Proveedor).all()}
@@ -1026,10 +1061,15 @@ def exportar_equipos_excel(
         resumen_filtros.append(f"Área: {area}")
     if marca:
         resumen_filtros.append(f"Marca: {marca}")
+    if anio_adquisicion and str(anio_adquisicion).strip():
+        anio_lbl = "Sin información" if str(anio_adquisicion).strip().lower() in {"sin_info", "sin info", "sin informacion", "sin información", "null"} else str(anio_adquisicion).strip()
+        resumen_filtros.append(f"Año de Adquisición: {anio_lbl}")
     if garantia is not None:
         resumen_filtros.append(f"Garantía: {'Con garantía' if garantia else 'Sin garantía'}")
-    if estatusfuncional is not None:
-        resumen_filtros.append(f"Estatus: {'Funcional' if estatusfuncional else 'Inactivo'}")
+    if estatusfuncional and str(estatusfuncional).strip():
+        est_l = str(estatusfuncional).strip().lower()
+        est_lbl = "Funcional" if est_l in {"true", "1", "si", "sí", "funcional"} else ("Inactivo" if est_l in {"false", "0", "no", "inactivo"} else "Sin información")
+        resumen_filtros.append(f"Estatus: {est_lbl}")
     if buscar_texto:
         resumen_filtros.append(f"Búsqueda: '{buscar_texto}'")
     texto_criterios = " | ".join(resumen_filtros) if resumen_filtros else "Catálogo General"
@@ -1054,7 +1094,7 @@ def exportar_equipos_excel(
         celda.alignment = Alignment(horizontal="center", vertical="center")
     for eq in equipos:
         vigencia = f"Vence: {eq.fecha_expgarantia}" if eq.garantia else "Sin garantía"
-        estatus = "FUNCIONAL" if eq.estatusfuncional else "FUERA DE SERVICIO"
+        estatus = "FUNCIONAL" if eq.estatusfuncional is True else ("FUERA DE SERVICIO" if eq.estatusfuncional is False else "SIN INFORMACIÓN")
         fila = [
             eq.id_equipo,
             eq.nombre_equipo or "Sin información",
@@ -1486,11 +1526,13 @@ def obtener_resumen_dashboard(
     # Mapa rápido de hospital por equipo para asignar alertas de mantenimiento a su hospital
     hosp_por_equipo = {e.id_equipo: e.id_hospital for e in equipos}
 
-    # Acumuladores globales
+    # Acumuladores globales (distinguiendo Funcional, Fuera de servicio y Sin información)
     total_equipos = len(equipos)
-    equipos_funcionales = sum(1 for e in equipos if e.estatusfuncional)
-    equipos_fuera_servicio = total_equipos - equipos_funcionales
-    porcentaje_disponibilidad = round((equipos_funcionales / total_equipos) * 100, 1) if total_equipos > 0 else 0.0
+    equipos_funcionales = sum(1 for e in equipos if e.estatusfuncional is True)
+    equipos_fuera_servicio = sum(1 for e in equipos if e.estatusfuncional is False)
+    equipos_sin_estatus = sum(1 for e in equipos if e.estatusfuncional is None)
+    equipos_con_estatus = equipos_funcionales + equipos_fuera_servicio
+    porcentaje_disponibilidad = round((equipos_funcionales / equipos_con_estatus) * 100, 1) if equipos_con_estatus > 0 else 0.0
 
     garantias_alerta = 0
     garantias_vencidas = 0
@@ -1504,6 +1546,7 @@ def obtener_resumen_dashboard(
             "total_equipos": 0,
             "funcionales": 0,
             "fuera_servicio": 0,
+            "sin_estatus": 0,
             "porcentaje_funcional": 0.0,
             "alertas_garantia": 0,
             "alertas_mantenimiento": 0,
@@ -1522,10 +1565,12 @@ def obtener_resumen_dashboard(
         if eq.id_hospital in resumen_hosp:
             item = resumen_hosp[eq.id_hospital]
             item["total_equipos"] += 1
-            if eq.estatusfuncional:
+            if eq.estatusfuncional is True:
                 item["funcionales"] += 1
-            else:
+            elif eq.estatusfuncional is False:
                 item["fuera_servicio"] += 1
+            else:
+                item["sin_estatus"] += 1
             if tiene_alerta_gar:
                 item["alertas_garantia"] += 1
 
@@ -1540,8 +1585,9 @@ def obtener_resumen_dashboard(
 
     estado_por_hospital = []
     for item in resumen_hosp.values():
-        if item["total_equipos"] > 0:
-            item["porcentaje_funcional"] = round((item["funcionales"] / item["total_equipos"]) * 100, 1)
+        con_est_hosp = item["funcionales"] + item["fuera_servicio"]
+        if con_est_hosp > 0:
+            item["porcentaje_funcional"] = round((item["funcionales"] / con_est_hosp) * 100, 1)
         item["total_alertas"] = item["alertas_garantia"] + item["alertas_mantenimiento"]
         estado_por_hospital.append(item)
 
@@ -1561,6 +1607,8 @@ def obtener_resumen_dashboard(
             "total_equipos": total_equipos,
             "equipos_funcionales": equipos_funcionales,
             "equipos_fuera_servicio": equipos_fuera_servicio,
+            "equipos_sin_estatus": equipos_sin_estatus,
+            "equipos_con_estatus": equipos_con_estatus,
             "porcentaje_disponibilidad": porcentaje_disponibilidad,
             "garantias_alerta": garantias_alerta,
             "garantias_vencidas": garantias_vencidas,
@@ -1995,8 +2043,7 @@ def procesar_importacion_csv_equipos(
         if tiene_garantia and not fecha_garantia:
             tiene_garantia = False
 
-        estatus_txt = str(fila_limpia.get("estatusfuncional", "TRUE")).upper()
-        es_funcional = estatus_txt in ["TRUE", "1", "SI", "SÍ", "T", "YES", "FUNCIONAL"]
+        es_funcional = parsear_estatus_funcional(fila_limpia.get("estatusfuncional"))
 
         valor_anio = (
             fila_limpia.get("anio_adquisicion")

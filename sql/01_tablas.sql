@@ -50,7 +50,7 @@ CREATE TABLE equipos (
 	CHECK (
 		(garantia = TRUE AND fecha_expGarantia IS NOT NULL) OR (garantia = FALSE AND fecha_expGarantia IS NULL)
 	),
-	estatusFuncional BOOLEAN NOT NULL,
+	estatusFuncional BOOLEAN, -- TRUE = Funcional, FALSE = Fuera de servicio, NULL = Sin información
 	observaciones TEXT,
 	-- Bandera de control para asegurar un único correo preventivo cuando falten <= 7 días para vencer
 	alerta_garantia_7d_enviada BOOLEAN NOT NULL DEFAULT FALSE,
@@ -168,3 +168,7 @@ BEGIN
         CHECK (anio_adquisicion IS NULL OR (anio_adquisicion BETWEEN 1950 AND 2100));
     END IF;
 END $$;
+
+-- 15. Migración segura: permitir NULL en estatusFuncional para soportar 'Sin información'
+ALTER TABLE equipos
+ALTER COLUMN estatusfuncional DROP NOT NULL;

@@ -819,6 +819,7 @@
                                     <select class="form-select form-select-sm" id="eq-estatus">
                                         <option value="true">Funcional</option>
                                         <option value="false">Fuera de servicio</option>
+                                        <option value="">Sin información</option>
                                     </select>
                                 </div>
                                 <div class="col-md-9">
@@ -865,7 +866,7 @@
                                     <li><strong>sn / nni:</strong> Son opcionales; si un equipo no cuenta con ninguno, deja las celdas vacías (los equipos con SN o NNI duplicado se omiten automáticamente y no se permite subir el mismo archivo CSV dos veces).</li>
                                     <li><strong>garantia:</strong> Escribe <code>SI</code> o <code>TRUE</code> si tiene garantía vigente, o <code>NO</code> / <code>FALSE</code> si no tiene.</li>
                                     <li><strong>fecha_expgarantia:</strong> Formato <code>AAAA-MM-DD</code> (ej. <code>2027-06-30</code>) solo cuando <code>garantia</code> sea <code>SI</code>.</li>
-                                    <li><strong>estatusfuncional:</strong> Escribe <code>SI</code> / <code>FUNCIONAL</code> si opera correctamente, o <code>NO</code> si está fuera de servicio.</li>
+                                    <li><strong>estatusfuncional:</strong> Escribe <code>SI</code> / <code>FUNCIONAL</code> si opera correctamente, <code>NO</code> si está fuera de servicio, o <strong>déjala vacía</strong> si se desconoce (se guardará como <em>Sin información</em>).</li>
                                 </ul>
                             </div>
                             <form id="form-subir-csv" class="row g-3 align-items-center">
@@ -959,15 +960,21 @@
                             <option value="">Todos los proveedores</option>
                         </select>
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <label class="form-label small text-muted">Área</label>
                         <input type="text" class="form-control form-control-sm" id="filtro-eq-area" 
                                placeholder="Ej. Urgencias" oninput="cargarEquiposFiltrados()">
                     </div>
-                    <div class="col-md-3">
+                    <div class="col-md-2">
                         <label class="form-label small text-muted">Marca</label>
                         <input type="text" class="form-control form-control-sm" id="filtro-eq-marca" 
                                placeholder="Ej. Philips, GE..." oninput="cargarEquiposFiltrados()">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label small text-muted">Año de Adquisición</label>
+                        <input type="text" class="form-control form-control-sm" id="filtro-eq-anio" list="datalist-anios-adq"
+                               placeholder="Ej. 2016" oninput="cargarEquiposFiltrados()" autocomplete="off">
+                        <datalist id="datalist-anios-adq"></datalist>
                     </div>
                     <div class="col-md-2">
                         <label class="form-label small text-muted">Garantía</label>
@@ -983,6 +990,7 @@
                             <option value="">Todos</option>
                             <option value="true">Funcional</option>
                             <option value="false">Inactivo</option>
+                            <option value="sin_info">Sin información</option>
                         </select>
                     </div>
                     <div class="col-md-2">
@@ -1327,11 +1335,21 @@
                 <form id="form-iniciar-inventario">
                     <div class="modal-body">
                         <div class="row g-3">
-                            <div class="col-md-6">
-                                <label class="form-label small fw-semibold">1. Seleccionar Hospital *</label>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">1. Ciudad</label>
+                                <div class="dropdown-buscador">
+                                    <input type="text" class="form-control form-control-sm" id="inv-filtro-ciudad"
+                                           placeholder="Escribe una ciudad (ej. Delicias)..." autocomplete="off"
+                                           onfocus="abrirDropdownCiudades('inv-filtro-ciudad', 'lista-ciudades-inv', alCambiarCiudadInventario)"
+                                           oninput="alCambiarCiudadInventario(this.value, true)">
+                                    <div id="lista-ciudades-inv" class="lista-resultados-buscador d-none"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-5">
+                                <label class="form-label small fw-semibold">2. Seleccionar Hospital *</label>
                                 <div class="dropdown-buscador">
                                     <input type="text" class="form-control form-control-sm" id="buscador-hospital-input" 
-                                           placeholder="Escribe el nombre o ciudad (ej. UMF 33, Delicias)..." autocomplete="off">
+                                           placeholder="Escribe o elige un hospital..." autocomplete="off">
                                     <input type="hidden" id="hospital-seleccionado-id" required>
                                     <div id="lista-hospitales-dropdown" class="lista-resultados-buscador d-none"></div>
                                 </div>
@@ -1341,8 +1359,8 @@
                                     + ¿No aparece el hospital? Registrarlo aquí
                                 </button>
                             </div>
-                            <div class="col-md-6">
-                                <label class="form-label small fw-semibold">2. Fecha del Inventario *</label>
+                            <div class="col-md-3">
+                                <label class="form-label small fw-semibold">3. Fecha del Inventario *</label>
                                 <input type="date" class="form-control form-control-sm" id="inventario-fecha" required>
                             </div>
                             <div id="subpanel-nuevo-hospital" class="col-12 d-none">
@@ -1365,7 +1383,7 @@
                                 </div>
                             </div>
                             <div class="col-12">
-                                <label class="form-label small fw-semibold">3. Participantes Adicionales (Tú te agregas automáticamente como Administrador)</label>
+                                <label class="form-label small fw-semibold">4. Participantes Adicionales (Tú te agregas automáticamente como Administrador)</label>
                                 <div id="lista-checkbox-usuarios" class="row g-2 p-2 rounded" style="background-color: var(--bg-fondo); max-height: 150px; overflow-y: auto;"></div>
                             </div>
                         </div>
@@ -1396,23 +1414,34 @@
                 <form id="form-registrar-mant">
                     <div class="modal-body">
                         <div class="row g-3">
-                            <!-- Paso 1: Seleccionar Hospital -->
-                            <div class="col-md-6">
-                                <label class="form-label small fw-semibold">1. Unidad Médica / Hospital *</label>
+                            <!-- Paso 1: Filtrar por Ciudad -->
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">1. Ciudad</label>
+                                <div class="dropdown-buscador">
+                                    <input type="text" class="form-control form-control-sm" id="mant-filtro-ciudad"
+                                           placeholder="Escribe una ciudad..." autocomplete="off"
+                                           onfocus="abrirDropdownCiudades('mant-filtro-ciudad', 'lista-ciudades-mant', alCambiarCiudadMantenimiento)"
+                                           oninput="alCambiarCiudadMantenimiento(this.value, true)">
+                                    <div id="lista-ciudades-mant" class="lista-resultados-buscador d-none"></div>
+                                </div>
+                            </div>
+                            <!-- Paso 2: Seleccionar Hospital -->
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">2. Unidad Médica / Hospital *</label>
                                 <select class="form-select form-select-sm" id="mant-id-hospital" onchange="filtrarEquiposParaMantenimiento()" required>
                                     <option value="">Selecciona un hospital...</option>
                                 </select>
                             </div>
-                            <!-- Paso 2: Buscador rápido por NNI, SN o Nombre -->
-                            <div class="col-md-6">
-                                <label class="form-label small fw-semibold">2. Buscar Equipo por NNI, SN o Nombre</label>
+                            <!-- Paso 3: Buscador rápido por NNI, SN o Nombre -->
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">3. Buscar Equipo (NNI, SN o Nombre)</label>
                                 <input type="text" class="form-control form-control-sm" id="mant-buscar-equipo" 
-                                       placeholder="Escribe NNI, SN o nombre para filtrar..." oninput="filtrarEquiposParaMantenimiento()" autocomplete="off">
+                                       placeholder="Escribe NNI, SN o nombre..." oninput="filtrarEquiposParaMantenimiento()" autocomplete="off">
                             </div>
-                            <!-- Paso 3: Selector de Equipo filtrado -->
+                            <!-- Paso 4: Selector de Equipo filtrado -->
                             <div class="col-12">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <label class="form-label small fw-semibold mb-0">3. Seleccionar Equipo Médico *</label>
+                                    <label class="form-label small fw-semibold mb-0">4. Seleccionar Equipo Médico *</label>
                                     <span id="mant-contador-equipos" class="badge-soft-neutral" style="font-size: 0.7rem;">Selecciona un hospital</span>
                                 </div>
                                 <select class="form-select form-select-sm" id="mant-id-equipo" onchange="actualizarPreviewEquipoMantenimiento()" required>
@@ -1555,13 +1584,23 @@
                             <!-- Filtros dinámicos: INVENTARIO -->
                             <div id="doc-filtros-inventario" class="col-12">
                                 <div class="row g-2">
-                                    <div class="col-md-7">
+                                    <div class="col-md-4">
+                                        <label class="form-label small text-muted">Filtrar por Ciudad</label>
+                                        <div class="dropdown-buscador">
+                                            <input type="text" class="form-control form-control-sm" id="doc-filtro-inv-ciudad"
+                                                   placeholder="Escribe una ciudad..." autocomplete="off"
+                                                   onfocus="abrirDropdownCiudades('doc-filtro-inv-ciudad', 'lista-ciudades-doc-inv', alCambiarCiudadDocInv)"
+                                                   oninput="alCambiarCiudadDocInv(this.value, true)">
+                                            <div id="lista-ciudades-doc-inv" class="lista-resultados-buscador d-none"></div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
                                         <label class="form-label small text-muted">Filtrar por Hospital del Inventario</label>
                                         <select class="form-select form-select-sm" id="doc-filtro-inv-hospital" onchange="filtrarRegistrosDestinoDoc()">
                                             <option value="">Todos los hospitales</option>
                                         </select>
                                     </div>
-                                    <div class="col-md-5">
+                                    <div class="col-md-4">
                                         <label class="form-label small text-muted">Filtrar por Fecha de Realización</label>
                                         <input type="date" class="form-control form-control-sm" id="doc-filtro-inv-fecha" onchange="filtrarRegistrosDestinoDoc()">
                                     </div>
@@ -1592,14 +1631,24 @@
                             <!-- Filtros dinámicos: EQUIPO MÉDICO -->
                             <div id="doc-filtros-equipo" class="col-12 d-none">
                                 <div class="row g-2">
-                                    <div class="col-md-6">
+                                    <div class="col-md-4">
+                                        <label class="form-label small text-muted">Filtrar por Ciudad</label>
+                                        <div class="dropdown-buscador">
+                                            <input type="text" class="form-control form-control-sm" id="doc-filtro-eq-ciudad"
+                                                   placeholder="Escribe una ciudad..." autocomplete="off"
+                                                   onfocus="abrirDropdownCiudades('doc-filtro-eq-ciudad', 'lista-ciudades-doc-eq', alCambiarCiudadDocEq)"
+                                                   oninput="alCambiarCiudadDocEq(this.value, true)">
+                                            <div id="lista-ciudades-doc-eq" class="lista-resultados-buscador d-none"></div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
                                         <label class="form-label small text-muted">Filtrar por Hospital</label>
                                         <select class="form-select form-select-sm" id="doc-filtro-eq-hospital" onchange="filtrarRegistrosDestinoDoc()">
                                             <option value="">Todos los hospitales</option>
                                         </select>
                                     </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label small text-muted">Buscar por NNI, SN o Nombre del Equipo</label>
+                                    <div class="col-md-4">
+                                        <label class="form-label small text-muted">Buscar NNI, SN o Nombre</label>
                                         <input type="text" class="form-control form-control-sm" id="doc-filtro-eq-texto"
                                                placeholder="Escribe NNI, SN o nombre..." oninput="filtrarRegistrosDestinoDoc()" autocomplete="off">
                                     </div>
@@ -1802,11 +1851,21 @@
                             <div id="ind-eq-feedback" class="alert alert-success small py-2 d-none mb-3"></div>
                             <form id="form-crear-equipo-individual">
                                 <div class="row g-3">
-                                    <div class="col-md-6">
-                                        <label class="form-label small fw-semibold">Unidad Médica / Hospital Destino *</label>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-semibold">Ciudad</label>
+                                        <div class="dropdown-buscador">
+                                            <input type="text" class="form-control form-control-sm" id="ind-eq-ciudad"
+                                                   placeholder="Escribe una ciudad..." autocomplete="off"
+                                                   onfocus="abrirDropdownCiudades('ind-eq-ciudad', 'lista-ciudades-ind-eq', alCambiarCiudadIndEq)"
+                                                   oninput="alCambiarCiudadIndEq(this.value, true)">
+                                            <div id="lista-ciudades-ind-eq" class="lista-resultados-buscador d-none"></div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-semibold">Unidad Médica / Hospital *</label>
                                         <select class="form-select form-select-sm" id="ind-eq-hospital" required></select>
                                     </div>
-                                    <div class="col-md-6">
+                                    <div class="col-md-4">
                                         <label class="form-label small fw-semibold">Proveedor Asignado</label>
                                         <select class="form-select form-select-sm" id="ind-eq-proveedor">
                                             <option value="">Sin proveedor asignado</option>
@@ -1856,10 +1915,11 @@
                                         <input type="date" class="form-control form-control-sm" id="ind-eq-fecha-garantia" disabled>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label small fw-semibold">Estatus Funcional *</label>
+                                        <label class="form-label small fw-semibold">Estatus Funcional</label>
                                         <select class="form-select form-select-sm" id="ind-eq-estatus">
                                             <option value="true">Funcional</option>
                                             <option value="false">Inactivo / Fuera de servicio</option>
+                                            <option value="">Sin información</option>
                                         </select>
                                     </div>
                                     <div class="col-12">
@@ -1897,12 +1957,22 @@
                             <div id="ind-csv-feedback" class="alert small py-2 d-none mb-3"></div>
                             <form id="form-subir-csv-ind">
                                 <div class="row g-3 mb-3">
-                                    <div class="col-md-6">
-                                        <label class="form-label small fw-semibold">Unidad Médica / Hospital Destino *</label>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-semibold">Ciudad</label>
+                                        <div class="dropdown-buscador">
+                                            <input type="text" class="form-control form-control-sm" id="ind-csv-ciudad"
+                                                   placeholder="Escribe una ciudad..." autocomplete="off"
+                                                   onfocus="abrirDropdownCiudades('ind-csv-ciudad', 'lista-ciudades-ind-csv', alCambiarCiudadIndCsv)"
+                                                   oninput="alCambiarCiudadIndCsv(this.value, true)">
+                                            <div id="lista-ciudades-ind-csv" class="lista-resultados-buscador d-none"></div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-semibold">Unidad Médica / Hospital *</label>
                                         <select class="form-select form-select-sm" id="ind-csv-hospital" required></select>
                                     </div>
-                                    <div class="col-md-6">
-                                        <label class="form-label small fw-semibold">Proveedor Asignado al Lote (Opcional)</label>
+                                    <div class="col-md-4">
+                                        <label class="form-label small fw-semibold">Proveedor del Lote (Opcional)</label>
                                         <select class="form-select form-select-sm" id="ind-csv-proveedor">
                                             <option value="">Sin proveedor asignado</option>
                                         </select>
@@ -1943,7 +2013,7 @@
                                         <li><strong>anio_adquisicion:</strong> Captura el año en 4 dígitos (ej. <code>2025</code>); si no se conoce, deja la celda vacía.</li>
                                         <li><strong>sn / nni:</strong> Son opcionales. Los equipos cuyo SN o NNI ya exista en el sistema se omitirán automáticamente, y no se permite subir el mismo archivo dos veces.</li>
                                         <li><strong>garantia y fecha_expgarantia:</strong> Escribe <code>SI</code> o <code>NO</code>. Cuando sea <code>SI</code>, indica la fecha en formato <code>AAAA-MM-DD</code> (ej. <code>2027-06-30</code>).</li>
-                                        <li><strong>estatusfuncional:</strong> Escribe <code>SI</code> / <code>FUNCIONAL</code> si opera correctamente, o <code>NO</code> si está fuera de servicio.</li>
+                                        <li><strong>estatusfuncional:</strong> Escribe <code>SI</code> / <code>FUNCIONAL</code> si opera correctamente, <code>NO</code> si está fuera de servicio, o <strong>déjala vacía</strong> si se desconoce (se guardará como <em>Sin información</em>).</li>
                                     </ul>
                                 </div>
 
@@ -2083,10 +2153,11 @@
                                 <input type="text" class="form-control form-control-sm" id="edit-eq-subarea">
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold">Estatus Funcional *</label>
+                                <label class="form-label small fw-semibold">Estatus Funcional</label>
                                 <select class="form-select form-select-sm" id="edit-eq-estatus">
                                     <option value="true">Funcional</option>
                                     <option value="false">Inactivo / Fuera de servicio</option>
+                                    <option value="">Sin información</option>
                                 </select>
                             </div>
                             <div class="col-md-3">
@@ -2386,11 +2457,210 @@
             return num;
         }
 
+        function parsearEstatusSelect(idSelect) {
+            const el = document.getElementById(idSelect);
+            if (!el) return null;
+            if (el.value === "true") return true;
+            if (el.value === "false") return false;
+            return null;
+        }
+
+        function renderBadgeEstatusEquipo(estatus, textoLargo = false) {
+            if (estatus === true) {
+                return textoLargo
+                    ? `<span class="badge-soft-success"><i class="bi bi-check-circle"></i> Operativo / Funcional</span>`
+                    : `<span class="badge-soft-success">Funcional</span>`;
+            }
+            if (estatus === false) {
+                return textoLargo
+                    ? `<span class="badge-soft-danger"><i class="bi bi-exclamation-octagon"></i> Fuera de servicio</span>`
+                    : `<span class="badge-soft-danger">Inactivo</span>`;
+            }
+            return textoLargo
+                ? `<span class="badge-soft-neutral"><i class="bi bi-question-circle"></i> Sin información</span>`
+                : `<span class="badge-soft-neutral">Sin información</span>`;
+        }
+
+        // ================= MOTOR REUTILIZABLE DE FILTRO CIUDAD -> HOSPITALES =================
+        function normalizarTextoBusqueda(valor) {
+            return String(valor || "")
+                .trim()
+                .toLowerCase()
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "");
+        }
+
+        function obtenerCiudadesConConteo() {
+            const mapa = new Map();
+            catalogoHospitalesCompleto.forEach(h => {
+                const cd = String(h.ciudad || "").trim();
+                if (!cd) return;
+                const clave = normalizarTextoBusqueda(cd);
+                if (!mapa.has(clave)) {
+                    mapa.set(clave, { nombre: cd, count: 1 });
+                } else {
+                    mapa.get(clave).count += 1;
+                }
+            });
+            return Array.from(mapa.values()).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+        }
+
+        function obtenerHospitalesPorCiudad(ciudadTexto) {
+            const filtroNorm = normalizarTextoBusqueda(ciudadTexto);
+            if (!filtroNorm) return catalogoHospitalesCompleto;
+            return catalogoHospitalesCompleto.filter(h =>
+                normalizarTextoBusqueda(h.ciudad).includes(filtroNorm)
+            );
+        }
+
+        function obtenerCiudadDeHospital(idHospital) {
+            const h = catalogoHospitalesCompleto.find(item => String(item.id_hospital) === String(idHospital));
+            return h && h.ciudad ? h.ciudad : "";
+        }
+
+        function abrirDropdownCiudades(idInput, idDropdown, callbackAlElegir) {
+            const inputEl = document.getElementById(idInput);
+            const dropEl = document.getElementById(idDropdown);
+            if (!inputEl || !dropEl) return;
+
+            const texto = inputEl.value || "";
+            const norm = normalizarTextoBusqueda(texto);
+            const ciudades = obtenerCiudadesConConteo().filter(c =>
+                !norm || normalizarTextoBusqueda(c.nombre).includes(norm)
+            );
+
+            dropEl.innerHTML = "";
+
+            // Opción rápida para limpiar filtro y mostrar todas las ciudades
+            if (norm) {
+                const itemTodas = document.createElement("div");
+                itemTodas.className = "item-buscador text-muted";
+                itemTodas.innerHTML = `<i class="bi bi-x-circle me-1"></i>Mostrar todas las ciudades`;
+                itemTodas.onmousedown = (e) => {
+                    e.preventDefault();
+                    inputEl.value = "";
+                    dropEl.classList.add("d-none");
+                    if (callbackAlElegir) callbackAlElegir("", false);
+                };
+                dropEl.appendChild(itemTodas);
+            }
+
+            if (ciudades.length === 0) {
+                const vacio = document.createElement("div");
+                vacio.className = "item-buscador text-muted";
+                vacio.textContent = "No hay ciudades registradas con ese nombre.";
+                dropEl.appendChild(vacio);
+            } else {
+                ciudades.forEach(c => {
+                    const item = document.createElement("div");
+                    item.className = "item-buscador d-flex justify-content-between align-items-center";
+                    item.innerHTML = `<span><i class="bi bi-geo-alt me-1 text-muted"></i><strong>${c.nombre}</strong></span><small class="text-muted">${c.count} hosp.</small>`;
+                    item.onmousedown = (e) => {
+                        e.preventDefault();
+                        inputEl.value = c.nombre;
+                        dropEl.classList.add("d-none");
+                        if (callbackAlElegir) callbackAlElegir(c.nombre, false);
+                    };
+                    dropEl.appendChild(item);
+                });
+            }
+
+            dropEl.classList.remove("d-none");
+        }
+
+        function poblarSelectHospitalesPorCiudad(idSelect, ciudadTexto, opciones = {}) {
+            const sel = document.getElementById(idSelect);
+            if (!sel) return [];
+            const {
+                textoVacio = "Selecciona un hospital...",
+                incluirTodos = false,
+                textoTodos = "Todos los hospitales",
+                valorTodos = "",
+                mantenerSeleccion = true
+            } = opciones;
+
+            const valorPrevio = mantenerSeleccion ? sel.value : "";
+            const hospitales = obtenerHospitalesPorCiudad(ciudadTexto);
+            const hayCiudad = Boolean(normalizarTextoBusqueda(ciudadTexto));
+
+            let html = "";
+            if (incluirTodos) {
+                const lblDefault = hayCiudad
+                    ? (hospitales.length === 0 ? "Sin hospitales en esa ciudad" : `Selecciona un hospital (${hospitales.length})...`)
+                    : textoTodos;
+                html += `<option value="${valorTodos}">${lblDefault}</option>`;
+            } else {
+                const lblVacio = hospitales.length === 0
+                    ? "Sin hospitales en esa ciudad"
+                    : (hayCiudad ? `Selecciona un hospital (${hospitales.length})...` : textoVacio);
+                html += `<option value="">${lblVacio}</option>`;
+            }
+
+            html += hospitales.map(h => `<option value="${h.id_hospital}">${h.nombre} - ${h.ciudad}</option>`).join("");
+            sel.innerHTML = html;
+
+            if (valorPrevio && Array.from(sel.options).some(o => o.value === valorPrevio)) {
+                sel.value = valorPrevio;
+            }
+            return hospitales;
+        }
+
+        // Callbacks de cambio de ciudad en cada módulo solicitado
+        function alCambiarCiudadIndEq(ciudadTexto, mostrarLista = false) {
+            if (mostrarLista) abrirDropdownCiudades("ind-eq-ciudad", "lista-ciudades-ind-eq", alCambiarCiudadIndEq);
+            poblarSelectHospitalesPorCiudad("ind-eq-hospital", ciudadTexto, { textoVacio: "Selecciona un hospital..." });
+        }
+
+        function alCambiarCiudadIndCsv(ciudadTexto, mostrarLista = false) {
+            if (mostrarLista) abrirDropdownCiudades("ind-csv-ciudad", "lista-ciudades-ind-csv", alCambiarCiudadIndCsv);
+            poblarSelectHospitalesPorCiudad("ind-csv-hospital", ciudadTexto, { textoVacio: "Selecciona un hospital..." });
+        }
+
+        function alCambiarCiudadDocInv(ciudadTexto, mostrarLista = false) {
+            if (mostrarLista) abrirDropdownCiudades("doc-filtro-inv-ciudad", "lista-ciudades-doc-inv", alCambiarCiudadDocInv);
+            poblarSelectHospitalesPorCiudad("doc-filtro-inv-hospital", ciudadTexto, { incluirTodos: true, textoTodos: "Todos los hospitales", valorTodos: "" });
+            filtrarRegistrosDestinoDoc(true);
+        }
+
+        function alCambiarCiudadDocEq(ciudadTexto, mostrarLista = false) {
+            if (mostrarLista) abrirDropdownCiudades("doc-filtro-eq-ciudad", "lista-ciudades-doc-eq", alCambiarCiudadDocEq);
+            poblarSelectHospitalesPorCiudad("doc-filtro-eq-hospital", ciudadTexto, { incluirTodos: true, textoTodos: "Todos los hospitales", valorTodos: "" });
+            filtrarRegistrosDestinoDoc(true);
+        }
+
+        function alCambiarCiudadMantenimiento(ciudadTexto, mostrarLista = false) {
+            if (mostrarLista) abrirDropdownCiudades("mant-filtro-ciudad", "lista-ciudades-mant", alCambiarCiudadMantenimiento);
+            poblarSelectHospitalesPorCiudad("mant-id-hospital", ciudadTexto, {
+                textoVacio: "Selecciona un hospital..."
+            });
+            filtrarEquiposParaMantenimiento();
+        }
+
+        function alCambiarCiudadInventario(ciudadTexto, mostrarLista = false) {
+            if (mostrarLista) abrirDropdownCiudades("inv-filtro-ciudad", "lista-ciudades-inv", alCambiarCiudadInventario);
+            // Si había un hospital seleccionado de otra ciudad, limpiarlo
+            const idSel = document.getElementById("hospital-seleccionado-id").value;
+            if (idSel) {
+                const hospActual = catalogoHospitalesCompleto.find(h => String(h.id_hospital) === String(idSel));
+                const filtroNorm = normalizarTextoBusqueda(ciudadTexto);
+                if (hospActual && filtroNorm && !normalizarTextoBusqueda(hospActual.ciudad).includes(filtroNorm)) {
+                    document.getElementById("hospital-seleccionado-id").value = "";
+                    document.getElementById("buscador-hospital-input").value = "";
+                    document.getElementById("hospital-elegido-badge").classList.add("d-none");
+                }
+            }
+            // Si el usuario eligió una ciudad del dropdown, desplegar de inmediato los hospitales de esa ciudad
+            if (!mostrarLista) {
+                renderizarDropdownHospitalesInventario();
+            }
+        }
+
         function descargarPlantillaCSV() {
             const encabezados = "nombre_equipo,area,subarea,marca,modelo,anio_adquisicion,sn,nni,garantia,fecha_expgarantia,estatusfuncional,observaciones\n";
             const filaEjemplo1 = "Monitor de Signos Vitales,Urgencias,Choque,Philips,IntelliVue MX450,2025,SN-998877,NNI-2026001,SI,2027-12-31,SI,Equipo nuevo con sensores completos\n";
-            const filaEjemplo2 = "Desfibrilador Bifásico,Terapia Intensiva,Cubículo 2,Zoll,R Series,2023,SN-445566,NNI-2026002,NO,,SI,Operando al 100%\n";
-            const contenido = "\uFEFF" + encabezados + filaEjemplo1 + filaEjemplo2;
+            const filaEjemplo2 = "Desfibrilador Bifásico,Terapia Intensiva,Cubículo 2,Zoll,R Series,2023,SN-445566,NNI-2026002,NO,,NO,Requiere revisión técnica\n";
+            const filaEjemplo3 = "Bomba de Infusión,Hospitalización,Piso 2,B. Braun,Infusomat Space,2022,SN-776655,NNI-2026003,NO,,,Celda estatusfuncional vacía = Sin información\n";
+            const contenido = "\uFEFF" + encabezados + filaEjemplo1 + filaEjemplo2 + filaEjemplo3;
             const blob = new Blob([contenido], { type: "text/csv;charset=utf-8;" });
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
@@ -2547,12 +2817,18 @@
                 cargarListaUsuariosAdmin();
             }
 
-            // Cerrar panel de notificaciones al hacer clic fuera en pantallas táctiles/móviles
+            // Cerrar panel de notificaciones y listas desplegables de ciudad/hospital al hacer clic fuera
             document.addEventListener("click", (e) => {
                 const wrapper = document.getElementById("notif-bell-wrapper");
                 if (wrapper && !wrapper.contains(e.target)) {
                     wrapper.classList.remove("abierto");
                 }
+                document.querySelectorAll(".dropdown-buscador").forEach(box => {
+                    if (!box.contains(e.target)) {
+                        const lista = box.querySelector(".lista-resultados-buscador");
+                        if (lista) lista.classList.add("d-none");
+                    }
+                });
             });
 
             // Inicializar modales de Alta y Edición
@@ -2696,9 +2972,20 @@
             }
 
             catalogoEquiposCompleto = Array.isArray(equipos) ? equipos : [];
+            const setAnios = new Set();
             catalogoEquiposCompleto.forEach(e => {
                 mapaEquipos[e.id_equipo] = `${e.nombre_equipo || 'Equipo #' + e.id_equipo} (NNI: ${e.nni || 'S/N'})`;
+                if (e.anio_adquisicion !== null && e.anio_adquisicion !== undefined) {
+                    setAnios.add(Number(e.anio_adquisicion));
+                }
             });
+            const datalistAnios = document.getElementById("datalist-anios-adq");
+            if (datalistAnios) {
+                const aniosOrdenados = Array.from(setAnios).sort((a, b) => b - a);
+                datalistAnios.innerHTML =
+                    `<option value="Sin información"></option>` +
+                    aniosOrdenados.map(a => `<option value="${a}"></option>`).join("");
+            }
         }
 
         // ================= CENTRO DE NOTIFICACIONES (CAMPANITA HOVER + PESTANAS) =================
@@ -2918,13 +3205,14 @@
             irAEquiposConFiltro({ texto });
         }
 
-        function irAEquiposConFiltro({ idHospital = "", estatus = "", texto = "" } = {}) {
+        function irAEquiposConFiltro({ idHospital = "", estatus = "", texto = "", anio = "" } = {}) {
             document.getElementById("filtro-eq-texto").value = texto;
             document.getElementById("filtro-eq-inventario").value = "";
             document.getElementById("filtro-eq-hospital").value = idHospital ? String(idHospital) : "";
             document.getElementById("filtro-eq-proveedor").value = "";
             document.getElementById("filtro-eq-area").value = "";
             document.getElementById("filtro-eq-marca").value = "";
+            document.getElementById("filtro-eq-anio").value = anio ? String(anio) : "";
             document.getElementById("filtro-eq-garantia").value = "";
             document.getElementById("filtro-eq-estatus").value = estatus ? String(estatus) : "";
             const btnEquipos = document.querySelectorAll(".nav-item-btn")[2];
@@ -2969,11 +3257,17 @@
 
                 // 1. Poblar los 6 Recuadros KPI
                 document.getElementById("kpi-total-equipos").textContent = k.total_equipos ?? 0;
-                document.getElementById("kpi-sub-equipos").textContent = `${k.equipos_funcionales ?? 0} operando`;
+                const sinEst = k.equipos_sin_estatus ?? 0;
+                document.getElementById("kpi-sub-equipos").textContent = sinEst > 0
+                    ? `${k.equipos_funcionales ?? 0} op. · ${sinEst} sin info`
+                    : `${k.equipos_funcionales ?? 0} operando`;
 
                 const pct = Number(k.porcentaje_disponibilidad ?? 0);
+                const baseDisp = (k.equipos_con_estatus !== undefined) ? k.equipos_con_estatus : (k.total_equipos ?? 0);
                 document.getElementById("kpi-disponibilidad-pct").textContent = `${pct}%`;
-                document.getElementById("kpi-sub-disponibilidad").textContent = `${k.equipos_funcionales ?? 0} de ${k.total_equipos ?? 0}`;
+                document.getElementById("kpi-sub-disponibilidad").textContent = baseDisp > 0
+                    ? `${k.equipos_funcionales ?? 0} de ${baseDisp}`
+                    : "Sin estatus";
 
                 // Actualizar aro SVG (circunferencia = 2 * PI * 18 = 113.1)
                 const circ = 113.1;
@@ -3332,8 +3626,11 @@
         }
 
         // ================= MÓDULO 2: INVENTARIOS (CON ACCESO GLOBAL Y CANCELACIÓN) =================
-        function toggleNuevoInventario() {
+        async function toggleNuevoInventario() {
+            await cargarCatalogosBase();
             document.getElementById("form-iniciar-inventario").reset();
+            document.getElementById("inv-filtro-ciudad").value = "";
+            document.getElementById("lista-ciudades-inv").classList.add("d-none");
             document.getElementById("hospital-seleccionado-id").value = "";
             document.getElementById("hospital-elegido-badge").classList.add("d-none");
             document.getElementById("lista-hospitales-dropdown").classList.add("d-none");
@@ -3344,23 +3641,53 @@
         }
         const inputBuscadorHosp = document.getElementById("buscador-hospital-input");
         const dropdownHosp = document.getElementById("lista-hospitales-dropdown");
-        inputBuscadorHosp.addEventListener("input", async () => {
-            const texto = inputBuscadorHosp.value.trim();
-            const res = await fetch(`/hospitales/?buscar=${encodeURIComponent(texto)}`);
-            const resultados = await res.json();
-            dropdownHosp.innerHTML = resultados.length === 0 ? `<div class="item-buscador text-muted">No encontrado. Regístralo abajo.</div>` :
-                resultados.map(h => `<div class="item-buscador" onclick="seleccionarHospital(${h.id_hospital}, '${h.nombre}', '${h.ciudad}')"><strong>${h.nombre}</strong> (${h.ciudad})</div>`).join("");
+        function renderizarDropdownHospitalesInventario() {
+            const ciudadFiltro = document.getElementById("inv-filtro-ciudad").value.trim();
+            const texto = normalizarTextoBusqueda(inputBuscadorHosp.value);
+            const baseHospitales = obtenerHospitalesPorCiudad(ciudadFiltro);
+            const resultados = baseHospitales.filter(h => {
+                if (!texto) return true;
+                return normalizarTextoBusqueda(h.nombre).includes(texto) ||
+                       normalizarTextoBusqueda(h.ciudad).includes(texto);
+            });
+            dropdownHosp.innerHTML = "";
+            if (resultados.length === 0) {
+                dropdownHosp.innerHTML = `<div class="item-buscador text-muted">No encontrado${ciudadFiltro ? ' en ' + ciudadFiltro : ''}. Regístralo abajo.</div>`;
+            } else {
+                resultados.forEach(h => {
+                    const div = document.createElement("div");
+                    div.className = "item-buscador";
+                    div.innerHTML = `<strong>${h.nombre}</strong> <small class="text-muted">(${h.ciudad})</small>`;
+                    div.onmousedown = (e) => {
+                        e.preventDefault();
+                        seleccionarHospital(h.id_hospital, h.nombre, h.ciudad);
+                    };
+                    dropdownHosp.appendChild(div);
+                });
+            }
             dropdownHosp.classList.remove("d-none");
-        });
+        }
+        inputBuscadorHosp.addEventListener("focus", renderizarDropdownHospitalesInventario);
+        inputBuscadorHosp.addEventListener("input", renderizarDropdownHospitalesInventario);
         function seleccionarHospital(id, nombre, ciudad) {
             document.getElementById("hospital-seleccionado-id").value = id;
             inputBuscadorHosp.value = `${nombre} (${ciudad})`;
+            if (ciudad) document.getElementById("inv-filtro-ciudad").value = ciudad;
             dropdownHosp.classList.add("d-none");
             const badge = document.getElementById("hospital-elegido-badge");
             badge.textContent = `✓ Seleccionado: ${nombre} - ${ciudad}`;
             badge.classList.remove("d-none");
         }
-        function toggleNuevoHospital() { document.getElementById("subpanel-nuevo-hospital").classList.toggle("d-none"); }
+        function toggleNuevoHospital() {
+            const subpanel = document.getElementById("subpanel-nuevo-hospital");
+            const seAbre = subpanel.classList.toggle("d-none") === false;
+            if (seAbre) {
+                const cd = document.getElementById("inv-filtro-ciudad").value.trim();
+                if (cd && !document.getElementById("nuevo-hosp-ciudad").value.trim()) {
+                    document.getElementById("nuevo-hosp-ciudad").value = cd;
+                }
+            }
+        }
         async function guardarNuevoHospital() {
             const nombre = document.getElementById("nuevo-hosp-nombre").value.trim();
             const ciudad = document.getElementById("nuevo-hosp-ciudad").value.trim();
@@ -3583,7 +3910,7 @@
                     nni: document.getElementById("eq-nni").value.trim() || null,
                     garantia: tieneGarantia,
                     fecha_expgarantia: tieneGarantia ? document.getElementById("eq-fecha-garantia").value : null,
-                    estatusfuncional: document.getElementById("eq-estatus").value === "true",
+                    estatusfuncional: parsearEstatusSelect("eq-estatus"),
                     observaciones: document.getElementById("eq-obs").value || null
                 })
             });
@@ -3646,7 +3973,7 @@
                         <td>${limpiarTexto(eq.sn)}</td>
                         <td>${provTexto}</td>
                         <td>${garantiaHtml}</td>
-                        <td><span class="${eq.estatusfuncional ? 'badge-soft-success' : 'badge-soft-danger'}">${eq.estatusfuncional ? 'Funcional' : 'Inactivo'}</span></td>
+                        <td>${renderBadgeEstatusEquipo(eq.estatusfuncional)}</td>
                         <td>${limpiarTexto(eq.observaciones)}</td>
                     </tr>`;
                 }).join("");
@@ -3666,6 +3993,7 @@
             const prov = document.getElementById("filtro-eq-proveedor").value;
             const area = document.getElementById("filtro-eq-area").value.trim();
             const marca = document.getElementById("filtro-eq-marca").value.trim();
+            const anio = document.getElementById("filtro-eq-anio").value.trim();
             const gar = document.getElementById("filtro-eq-garantia").value;
             const est = document.getElementById("filtro-eq-estatus").value;
             if (texto) params.append("buscar_texto", texto);
@@ -3674,6 +4002,7 @@
             if (prov) params.append("id_proveedor", prov);
             if (area) params.append("area", area);
             if (marca) params.append("marca", marca);
+            if (anio) params.append("anio_adquisicion", anio);
             if (gar) params.append("garantia", gar);
             if (est) params.append("estatusfuncional", est);
             return params;
@@ -3686,6 +4015,7 @@
             document.getElementById("filtro-eq-proveedor").value = "";
             document.getElementById("filtro-eq-area").value = "";
             document.getElementById("filtro-eq-marca").value = "";
+            document.getElementById("filtro-eq-anio").value = "";
             document.getElementById("filtro-eq-garantia").value = "";
             document.getElementById("filtro-eq-estatus").value = "";
             cargarEquiposFiltrados();
@@ -3728,7 +4058,7 @@
                         <td>${limpiarTexto(eq.anio_adquisicion)}</td>
                         <td>NNI: ${limpiarTexto(eq.nni, true)}<br><small class="text-muted">SN: ${limpiarTexto(eq.sn)}</small></td>
                         <td>${eq.garantia ? `<span class="badge-soft-success">Vence: ${limpiarTexto(eq.fecha_expgarantia)}</span>` : '<span class="badge-soft-neutral">Sin garantía</span>'}</td>
-                        <td><span class="${eq.estatusfuncional ? 'badge-soft-success' : 'badge-soft-danger'}">${eq.estatusfuncional ? 'Funcional' : 'Inactivo'}</span></td>
+                        <td>${renderBadgeEstatusEquipo(eq.estatusfuncional)}</td>
                         <td>
                             <div class="d-flex gap-1">
                                 <button class="btn btn-secundario btn-sm" onclick="abrirExpedienteEquipo(${eq.id_equipo})" title="Ver expediente unificado del equipo">
@@ -3771,6 +4101,9 @@
 
             // Reiniciar Pestaña 1 (Individual / Varios)
             document.getElementById("form-crear-equipo-individual").reset();
+            document.getElementById("ind-eq-ciudad").value = "";
+            document.getElementById("lista-ciudades-ind-eq").classList.add("d-none");
+            poblarSelectHospitalesPorCiudad("ind-eq-hospital", "", { textoVacio: "Selecciona un hospital...", mantenerSeleccion: false });
             document.getElementById("ind-eq-modo-multiple").checked = false;
             actualizarTextoBotonGuardarEquipo();
             document.getElementById("ind-eq-feedback").classList.add("d-none");
@@ -3781,12 +4114,22 @@
 
             // Reiniciar Pestaña 2 (CSV Directo)
             document.getElementById("form-subir-csv-ind").reset();
+            document.getElementById("ind-csv-ciudad").value = "";
+            document.getElementById("lista-ciudades-ind-csv").classList.add("d-none");
+            poblarSelectHospitalesPorCiudad("ind-csv-hospital", "", { textoVacio: "Selecciona un hospital...", mantenerSeleccion: false });
             document.getElementById("ind-csv-feedback").classList.add("d-none");
             limpiarDropzone(null, "dropzone-csv-ind", "ind-csv-archivo", "dropzone-csv-ind-estado");
 
-            // Preseleccionar el hospital si ya está filtrado en la vista principal
+            // Preseleccionar ciudad y hospital si ya están filtrados en la vista principal
             const hospFiltrado = document.getElementById("filtro-eq-hospital").value;
             if (hospFiltrado) {
+                const cdHosp = obtenerCiudadDeHospital(hospFiltrado);
+                if (cdHosp) {
+                    document.getElementById("ind-eq-ciudad").value = cdHosp;
+                    document.getElementById("ind-csv-ciudad").value = cdHosp;
+                    poblarSelectHospitalesPorCiudad("ind-eq-hospital", cdHosp, { textoVacio: "Selecciona un hospital...", mantenerSeleccion: false });
+                    poblarSelectHospitalesPorCiudad("ind-csv-hospital", cdHosp, { textoVacio: "Selecciona un hospital...", mantenerSeleccion: false });
+                }
                 document.getElementById("ind-eq-hospital").value = hospFiltrado;
                 document.getElementById("ind-csv-hospital").value = hospFiltrado;
             }
@@ -3812,6 +4155,7 @@
             }
 
             const tieneGarantia = document.getElementById("ind-eq-garantia").value === "true";
+            const ciudadActual = document.getElementById("ind-eq-ciudad").value.trim();
             const provVal = document.getElementById("ind-eq-proveedor").value;
             const areaActual = document.getElementById("ind-eq-area").value.trim();
             const nombreActual = document.getElementById("ind-eq-nombre").value.trim();
@@ -3829,7 +4173,7 @@
                 nni: document.getElementById("ind-eq-nni").value.trim() || null,
                 garantia: tieneGarantia,
                 fecha_expgarantia: tieneGarantia ? document.getElementById("ind-eq-fecha-garantia").value : null,
-                estatusfuncional: document.getElementById("ind-eq-estatus").value === "true",
+                estatusfuncional: parsearEstatusSelect("ind-eq-estatus"),
                 observaciones: document.getElementById("ind-eq-obs").value.trim() || null
             };
 
@@ -3849,9 +4193,11 @@
                 await verificarAlertasHitosCorreo();
 
                 if (seguirAbierto) {
-                    // Conservar Hospital, Proveedor, Área y estado del switch; limpiar campos del equipo recién guardado
+                    // Conservar Ciudad, Hospital, Proveedor, Área y estado del switch; limpiar campos del equipo recién guardado
                     const modoMult = document.getElementById("ind-eq-modo-multiple").checked;
                     form.reset();
+                    document.getElementById("ind-eq-ciudad").value = ciudadActual;
+                    poblarSelectHospitalesPorCiudad("ind-eq-hospital", ciudadActual, { textoVacio: "Selecciona un hospital...", mantenerSeleccion: false });
                     document.getElementById("ind-eq-hospital").value = hospVal;
                     document.getElementById("ind-eq-proveedor").value = provVal;
                     document.getElementById("ind-eq-area").value = areaActual;
@@ -3916,7 +4262,9 @@
 
                     limpiarDropzone(null, "dropzone-csv-ind", "ind-csv-archivo", "dropzone-csv-ind-estado");
                     await cargarCatalogosBase();
-                    // Reponer selección del hospital tras refrescar catálogos
+                    // Reponer selección de ciudad y hospital tras refrescar catálogos
+                    const cdCsv = document.getElementById("ind-csv-ciudad").value.trim();
+                    poblarSelectHospitalesPorCiudad("ind-csv-hospital", cdCsv, { textoVacio: "Selecciona un hospital...", mantenerSeleccion: false });
                     document.getElementById("ind-csv-hospital").value = hospVal;
                     if (provVal) document.getElementById("ind-csv-proveedor").value = provVal;
                     cargarEquiposFiltrados();
@@ -3956,8 +4304,16 @@
             // Encabezado del expediente
             document.getElementById("exp-badge-id").textContent = `Equipo #${eq.id_equipo}`;
             const badgeEst = document.getElementById("exp-badge-estatus");
-            badgeEst.textContent = eq.estatusfuncional ? "Funcional" : "Fuera de servicio";
-            badgeEst.className = eq.estatusfuncional ? "badge-soft-success" : "badge-soft-danger";
+            if (eq.estatusfuncional === true) {
+                badgeEst.textContent = "Funcional";
+                badgeEst.className = "badge-soft-success";
+            } else if (eq.estatusfuncional === false) {
+                badgeEst.textContent = "Fuera de servicio";
+                badgeEst.className = "badge-soft-danger";
+            } else {
+                badgeEst.textContent = "Sin información";
+                badgeEst.className = "badge-soft-neutral";
+            }
             document.getElementById("exp-badge-hospital").innerHTML = `<i class="bi bi-hospital"></i> ${mapaHospitales[eq.id_hospital] || "Sin hospital"}`;
             document.getElementById("exp-titulo-equipo").textContent = eq.nombre_equipo || `Equipo #${eq.id_equipo}`;
             document.getElementById("exp-subtitulo-codigos").innerHTML = `NNI: ${limpiarTexto(eq.nni, true)} &nbsp;•&nbsp; SN: ${limpiarTexto(eq.sn, true)}`;
@@ -4009,9 +4365,7 @@
                 }
             }
 
-            const estatusHtml = eq.estatusfuncional
-                ? `<span class="badge-soft-success"><i class="bi bi-check-circle"></i> Operativo / Funcional</span>`
-                : `<span class="badge-soft-danger"><i class="bi bi-exclamation-octagon"></i> Fuera de servicio</span>`;
+            const estatusHtml = renderBadgeEstatusEquipo(eq.estatusfuncional, true);
 
             document.getElementById("exp-contenido-general").innerHTML = `
                 <div class="exp-spec-card">
@@ -4175,8 +4529,18 @@
             setTimeout(async () => {
                 await toggleFormMantenimiento();
                 if (eq) {
+                    const cdEq = eq.id_hospital ? obtenerCiudadDeHospital(eq.id_hospital) : "";
+                    if (cdEq) {
+                        document.getElementById("mant-filtro-ciudad").value = cdEq;
+                        poblarSelectHospitalesPorCiudad("mant-id-hospital", cdEq, { textoVacio: "Selecciona un hospital...", mantenerSeleccion: false });
+                    }
                     const selHosp = document.getElementById("mant-id-hospital");
-                    selHosp.value = eq.id_hospital ? String(eq.id_hospital) : "ALL";
+                    if (eq.id_hospital) {
+                        selHosp.value = String(eq.id_hospital);
+                    } else {
+                        selHosp.value = "";
+                        document.getElementById("mant-buscar-equipo").value = eq.nni || eq.sn || eq.nombre_equipo || "";
+                    }
                     filtrarEquiposParaMantenimiento();
                     const selEq = document.getElementById("mant-id-equipo");
                     selEq.value = String(eq.id_equipo);
@@ -4196,6 +4560,11 @@
                 document.getElementById("doc-tipo-asociacion").value = "equipo";
                 await cambiarOpcionesAsociacionDoc();
                 if (eq && eq.id_hospital) {
+                    const cdEq = obtenerCiudadDeHospital(eq.id_hospital);
+                    if (cdEq) {
+                        document.getElementById("doc-filtro-eq-ciudad").value = cdEq;
+                        poblarSelectHospitalesPorCiudad("doc-filtro-eq-hospital", cdEq, { incluirTodos: true, textoTodos: "Todos los hospitales", valorTodos: "", mantenerSeleccion: false });
+                    }
                     document.getElementById("doc-filtro-eq-hospital").value = String(eq.id_hospital);
                     filtrarRegistrosDestinoDoc();
                 }
@@ -4335,7 +4704,7 @@
             document.getElementById("edit-eq-proveedor").value = eq.id_proveedor || "";
             document.getElementById("edit-eq-area").value = eq.area || "";
             document.getElementById("edit-eq-subarea").value = eq.subarea || "";
-            document.getElementById("edit-eq-estatus").value = eq.estatusfuncional ? "true" : "false";
+            document.getElementById("edit-eq-estatus").value = eq.estatusfuncional === true ? "true" : (eq.estatusfuncional === false ? "false" : "");
             document.getElementById("edit-eq-marca").value = eq.marca || "";
             document.getElementById("edit-eq-modelo").value = eq.modelo || "";
             document.getElementById("edit-eq-anio-adquisicion").value = eq.anio_adquisicion ?? "";
@@ -4367,7 +4736,7 @@
                 nni: document.getElementById("edit-eq-nni").value.trim() || null,
                 garantia: tieneGarantia,
                 fecha_expgarantia: tieneGarantia ? document.getElementById("edit-eq-fecha-garantia").value : null,
-                estatusfuncional: document.getElementById("edit-eq-estatus").value === "true",
+                estatusfuncional: parsearEstatusSelect("edit-eq-estatus"),
                 observaciones: document.getElementById("edit-eq-obs").value || null
             };
             const res = await fetch(`/equipos/${idEq}?id_admin=${usuarioActual.id_usuario}`, {
@@ -4393,40 +4762,52 @@
             document.getElementById("form-registrar-mant").reset();
             document.getElementById("mant-fecha").valueAsDate = new Date();
 
-            // Poblar selector de hospitales
-            const selHosp = document.getElementById("mant-id-hospital");
-            const opcionesHosp = Object.entries(mapaHospitales)
-                .map(([id, nombre]) => `<option value="${id}">${nombre}</option>`)
-                .join("");
-            selHosp.innerHTML = `<option value="">Selecciona un hospital...</option><option value="ALL">Todos los hospitales</option>` + opcionesHosp;
+            // Reiniciar filtro de ciudad y poblar selector de hospitales
+            document.getElementById("mant-filtro-ciudad").value = "";
+            document.getElementById("lista-ciudades-mant").classList.add("d-none");
+            poblarSelectHospitalesPorCiudad("mant-id-hospital", "", {
+                textoVacio: "Selecciona un hospital...",
+                mantenerSeleccion: false
+            });
 
             // Poblar selector de proveedores
             const selProv = document.getElementById("mant-id-proveedor");
             selProv.innerHTML = `<option value="">Sin proveedor asignado</option>` +
                 Object.entries(mapaProveedores).map(([id, texto]) => `<option value="${id}">${texto}</option>`).join("");
 
-            // Reiniciar buscador y lista de equipos
+            // Reiniciar buscador y lista de equipos (sin autoselección)
             document.getElementById("mant-buscar-equipo").value = "";
+            document.getElementById("mant-id-equipo").value = "";
             filtrarEquiposParaMantenimiento();
             modalCrearMantInstancia.show();
         }
 
         function filtrarEquiposParaMantenimiento() {
+            const ciudadVal = document.getElementById("mant-filtro-ciudad").value.trim();
             const hospVal = document.getElementById("mant-id-hospital").value;
             const textoBusq = document.getElementById("mant-buscar-equipo").value.trim().toLowerCase();
             const selEq = document.getElementById("mant-id-equipo");
             const badgeCount = document.getElementById("mant-contador-equipos");
+            const seleccionPrevia = selEq.value;
 
+            // No mostrar ni preseleccionar equipos si solo se eligió ciudad y aún no se elige hospital ni se busca por NNI/SN
             if (!hospVal && !textoBusq) {
                 selEq.innerHTML = `<option value="">Primero selecciona un hospital o escribe NNI / SN...</option>`;
+                selEq.value = "";
                 badgeCount.textContent = "Selecciona un hospital";
                 actualizarPreviewEquipoMantenimiento();
                 return;
             }
 
+            const idsHospCiudad = ciudadVal
+                ? new Set(obtenerHospitalesPorCiudad(ciudadVal).map(h => String(h.id_hospital)))
+                : null;
+
             let filtrados = catalogoEquiposCompleto.filter(e => {
-                if (hospVal && hospVal !== "ALL" && String(e.id_hospital) !== String(hospVal)) {
-                    return false;
+                if (hospVal) {
+                    if (String(e.id_hospital) !== String(hospVal)) return false;
+                } else if (idsHospCiudad) {
+                    if (!idsHospCiudad.has(String(e.id_hospital))) return false;
                 }
                 if (textoBusq) {
                     const nombre = (e.nombre_equipo || "").toLowerCase();
@@ -4443,16 +4824,26 @@
 
             if (filtrados.length === 0) {
                 selEq.innerHTML = `<option value="">Sin equipos coincidentes</option>`;
+                selEq.value = "";
                 actualizarPreviewEquipoMantenimiento();
                 return;
             }
 
-            selEq.innerHTML = filtrados.map(e => {
-                const nom = e.nombre_equipo || `Equipo #${e.id_equipo}`;
-                const cod = e.nni ? `NNI: ${e.nni}` : (e.sn ? `SN: ${e.sn}` : "Sin NNI/SN");
-                const marcaMod = `${e.marca || "Sin información"} / ${e.modelo || "Sin información"}`;
-                return `<option value="${e.id_equipo}">${nom} — ${cod} (${marcaMod})</option>`;
-            }).join("");
+            // Siempre anteponer opción vacía para evitar autoselección automática de un equipo
+            selEq.innerHTML = `<option value="">Selecciona un equipo (${filtrados.length})...</option>` +
+                filtrados.map(e => {
+                    const nom = e.nombre_equipo || `Equipo #${e.id_equipo}`;
+                    const cod = e.nni ? `NNI: ${e.nni}` : (e.sn ? `SN: ${e.sn}` : "Sin NNI/SN");
+                    const marcaMod = `${e.marca || "Sin información"} / ${e.modelo || "Sin información"}`;
+                    return `<option value="${e.id_equipo}">${nom} — ${cod} (${marcaMod})</option>`;
+                }).join("");
+
+            // Conservar únicamente si el usuario ya había elegido manualmente un equipo que sigue en la lista
+            if (seleccionPrevia && filtrados.some(e => String(e.id_equipo) === String(seleccionPrevia))) {
+                selEq.value = seleccionPrevia;
+            } else {
+                selEq.value = "";
+            }
 
             actualizarPreviewEquipoMantenimiento();
         }
@@ -4516,11 +4907,13 @@
         }
         document.getElementById("form-registrar-mant").addEventListener("submit", async (e) => {
             e.preventDefault();
+            const idEquipoMant = document.getElementById("mant-id-equipo").value;
+            if (!idEquipoMant) return alert("Selecciona un equipo médico válido para registrar el mantenimiento.");
             const provVal = document.getElementById("mant-id-proveedor").value;
             const res = await fetch("/mantenimientos/", {
                 method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    id_equipo: parseInt(document.getElementById("mant-id-equipo").value),
+                    id_equipo: parseInt(idEquipoMant),
                     id_proveedor: provVal ? parseInt(provVal) : null,
                     tipo_mantenimiento: document.getElementById("mant-tipo").value,
                     fecha: document.getElementById("mant-fecha").value,
@@ -4803,46 +5196,61 @@
                 mapaConteoEquiposInventario = resJson.equipos_por_inventario || {};
             }
 
-            // Poblar selectores de filtro de Hospital y Proveedor
-            const opcionesHosp = `<option value="">Todos los hospitales</option>` +
-                Object.entries(mapaHospitales).map(([id, nom]) => `<option value="${id}">${nom}</option>`).join("");
-            document.getElementById("doc-filtro-inv-hospital").innerHTML = opcionesHosp;
-            document.getElementById("doc-filtro-eq-hospital").innerHTML = opcionesHosp;
+            // Reiniciar filtros de ciudad y poblar selectores de Hospital y Proveedor
+            document.getElementById("doc-filtro-inv-ciudad").value = "";
+            document.getElementById("doc-filtro-eq-ciudad").value = "";
+            document.getElementById("lista-ciudades-doc-inv").classList.add("d-none");
+            document.getElementById("lista-ciudades-doc-eq").classList.add("d-none");
+            poblarSelectHospitalesPorCiudad("doc-filtro-inv-hospital", "", { incluirTodos: true, textoTodos: "Todos los hospitales", valorTodos: "", mantenerSeleccion: false });
+            poblarSelectHospitalesPorCiudad("doc-filtro-eq-hospital", "", { incluirTodos: true, textoTodos: "Todos los hospitales", valorTodos: "", mantenerSeleccion: false });
 
             const opcionesProv = `<option value="">Todos los proveedores</option>` +
                 Object.entries(mapaProveedores).map(([id, nom]) => `<option value="${id}">${nom}</option>`).join("");
             document.getElementById("doc-filtro-mant-proveedor").innerHTML = opcionesProv;
 
-            // Limpiar valores de filtros previos
+            // Limpiar valores de filtros previos y reiniciar registro destino
             document.getElementById("doc-filtro-inv-fecha").value = "";
             document.getElementById("doc-filtro-mant-fecha").value = "";
             document.getElementById("doc-filtro-mant-equipo").value = "";
             document.getElementById("doc-filtro-eq-texto").value = "";
 
-            filtrarRegistrosDestinoDoc();
+            filtrarRegistrosDestinoDoc(true);
         }
 
-        function filtrarRegistrosDestinoDoc() {
+        function filtrarRegistrosDestinoDoc(limpiarSeleccion = false) {
             const tipo = document.getElementById("doc-tipo-asociacion").value;
             const selDestino = document.getElementById("doc-id-destino");
             const badgeCount = document.getElementById("doc-contador-registros");
+            const seleccionPrevia = limpiarSeleccion ? "" : selDestino.value;
 
             if (tipo === "inventario") {
+                const ciudadFiltro = document.getElementById("doc-filtro-inv-ciudad").value.trim();
+                const idsHospCiudad = ciudadFiltro
+                    ? new Set(obtenerHospitalesPorCiudad(ciudadFiltro).map(h => String(h.id_hospital)))
+                    : null;
                 const hospFiltro = document.getElementById("doc-filtro-inv-hospital").value;
                 const fechaFiltro = document.getElementById("doc-filtro-inv-fecha").value;
                 const filtrados = catalogoInventariosCompleto.filter(inv => {
                     if (hospFiltro && String(inv.id_hospital) !== String(hospFiltro)) return false;
+                    if (!hospFiltro && idsHospCiudad && !idsHospCiudad.has(String(inv.id_hospital))) return false;
                     if (fechaFiltro && String(inv.fecha) !== String(fechaFiltro)) return false;
                     return true;
                 });
                 badgeCount.textContent = `${filtrados.length} inventario(s)`;
                 selDestino.innerHTML = filtrados.length === 0
                     ? `<option value="">Sin inventarios con esos filtros</option>`
-                    : filtrados.map(inv => {
-                        const hospNom = mapaHospitales[inv.id_hospital] || `Hospital #${inv.id_hospital}`;
-                        const totalEq = mapaConteoEquiposInventario[String(inv.id_inventario)] ?? 0;
-                        return `<option value="${inv.id_inventario}">Inventario #${inv.id_inventario} — ${hospNom} (${inv.fecha} · ${totalEq} eq.)</option>`;
-                    }).join("");
+                    : `<option value="">Selecciona un inventario (${filtrados.length})...</option>` +
+                      filtrados.map(inv => {
+                          const hospNom = mapaHospitales[inv.id_hospital] || `Hospital #${inv.id_hospital}`;
+                          const totalEq = mapaConteoEquiposInventario[String(inv.id_inventario)] ?? 0;
+                          return `<option value="${inv.id_inventario}">Inventario #${inv.id_inventario} — ${hospNom} (${inv.fecha} · ${totalEq} eq.)</option>`;
+                      }).join("");
+
+                if (seleccionPrevia && filtrados.some(inv => String(inv.id_inventario) === String(seleccionPrevia))) {
+                    selDestino.value = seleccionPrevia;
+                } else {
+                    selDestino.value = "";
+                }
             } else if (tipo === "mantenimiento") {
                 const provFiltro = document.getElementById("doc-filtro-mant-proveedor").value;
                 const fechaFiltro = document.getElementById("doc-filtro-mant-fecha").value;
@@ -4864,19 +5272,31 @@
                 badgeCount.textContent = `${filtrados.length} mantenimiento(s)`;
                 selDestino.innerHTML = filtrados.length === 0
                     ? `<option value="">Sin mantenimientos con esos filtros</option>`
-                    : filtrados.map(m => {
-                        const eq = obtenerEquipoPorId(m.id_equipo);
-                        const nomEq = eq && eq.nombre_equipo ? eq.nombre_equipo : `Equipo #${m.id_equipo}`;
-                        const cod = eq && eq.nni ? `NNI: ${eq.nni}` : (eq && eq.sn ? `SN: ${eq.sn}` : "Sin NNI/SN");
-                        const provNom = m.id_proveedor ? (mapaProveedores[m.id_proveedor] || `Prov #${m.id_proveedor}`) : "Sin proveedor";
-                        return `<option value="${m.id_mantenimiento}">Mant #${m.id_mantenimiento} (${m.fecha}) — ${nomEq} [${cod}] · ${provNom}</option>`;
-                    }).join("");
+                    : `<option value="">Selecciona un mantenimiento (${filtrados.length})...</option>` +
+                      filtrados.map(m => {
+                          const eq = obtenerEquipoPorId(m.id_equipo);
+                          const nomEq = eq && eq.nombre_equipo ? eq.nombre_equipo : `Equipo #${m.id_equipo}`;
+                          const cod = eq && eq.nni ? `NNI: ${eq.nni}` : (eq && eq.sn ? `SN: ${eq.sn}` : "Sin NNI/SN");
+                          const provNom = m.id_proveedor ? (mapaProveedores[m.id_proveedor] || `Prov #${m.id_proveedor}`) : "Sin proveedor";
+                          return `<option value="${m.id_mantenimiento}">Mant #${m.id_mantenimiento} (${m.fecha}) — ${nomEq} [${cod}] · ${provNom}</option>`;
+                      }).join("");
+
+                if (seleccionPrevia && filtrados.some(m => String(m.id_mantenimiento) === String(seleccionPrevia))) {
+                    selDestino.value = seleccionPrevia;
+                } else {
+                    selDestino.value = "";
+                }
             } else if (tipo === "equipo") {
+                const ciudadFiltro = document.getElementById("doc-filtro-eq-ciudad").value.trim();
+                const idsHospCiudad = ciudadFiltro
+                    ? new Set(obtenerHospitalesPorCiudad(ciudadFiltro).map(h => String(h.id_hospital)))
+                    : null;
                 const hospFiltro = document.getElementById("doc-filtro-eq-hospital").value;
                 const textoFiltro = document.getElementById("doc-filtro-eq-texto").value.trim().toLowerCase();
 
                 const filtrados = catalogoEquiposCompleto.filter(e => {
                     if (hospFiltro && String(e.id_hospital) !== String(hospFiltro)) return false;
+                    if (!hospFiltro && idsHospCiudad && !idsHospCiudad.has(String(e.id_hospital))) return false;
                     if (textoFiltro) {
                         const nom = (e.nombre_equipo || "").toLowerCase();
                         const nni = (e.nni || "").toLowerCase();
@@ -4890,12 +5310,19 @@
                 badgeCount.textContent = `${filtrados.length} equipo(s)`;
                 selDestino.innerHTML = filtrados.length === 0
                     ? `<option value="">Sin equipos con esos filtros</option>`
-                    : filtrados.map(e => {
-                        const nom = e.nombre_equipo || `Equipo #${e.id_equipo}`;
-                        const cod = e.nni ? `NNI: ${e.nni}` : (e.sn ? `SN: ${e.sn}` : "Sin NNI/SN");
-                        const hospNom = mapaHospitales[e.id_hospital] || "Sin hospital";
-                        return `<option value="${e.id_equipo}">${nom} — ${cod} (${hospNom})</option>`;
-                    }).join("");
+                    : `<option value="">Selecciona un equipo (${filtrados.length})...</option>` +
+                      filtrados.map(e => {
+                          const nom = e.nombre_equipo || `Equipo #${e.id_equipo}`;
+                          const cod = e.nni ? `NNI: ${e.nni}` : (e.sn ? `SN: ${e.sn}` : "Sin NNI/SN");
+                          const hospNom = mapaHospitales[e.id_hospital] || "Sin hospital";
+                          return `<option value="${e.id_equipo}">${nom} — ${cod} (${hospNom})</option>`;
+                      }).join("");
+
+                if (seleccionPrevia && filtrados.some(e => String(e.id_equipo) === String(seleccionPrevia))) {
+                    selDestino.value = seleccionPrevia;
+                } else {
+                    selDestino.value = "";
+                }
             }
 
             actualizarPreviewDestinoDocumento();
@@ -4991,9 +5418,7 @@
                 const eq = obtenerEquipoPorId(idSeleccionado);
                 if (!eq) { wrap.classList.add("d-none"); return; }
                 const hospNom = mapaHospitales[eq.id_hospital] || "Sin hospital";
-                const badgeEst = eq.estatusfuncional
-                    ? `<span class="badge-soft-success">Funcional</span>`
-                    : `<span class="badge-soft-danger">Fuera de servicio</span>`;
+                const badgeEst = renderBadgeEstatusEquipo(eq.estatusfuncional);
 
                 cont.innerHTML = `
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">

@@ -103,7 +103,7 @@ class EquipoCrear(BaseModel):
     nni: Optional[str] = None
     garantia: bool
     fecha_expgarantia: Optional[date] = None
-    estatusfuncional: bool
+    estatusfuncional: Optional[bool] = None
     observaciones: Optional[str] = None
 
     @field_validator("anio_adquisicion", mode="before")
@@ -111,6 +111,23 @@ class EquipoCrear(BaseModel):
     def limpiar_anio_crear(cls, v):
         if v is None or (isinstance(v, str) and not v.strip()):
             return None
+        return v
+
+    @field_validator("estatusfuncional", mode="before")
+    @classmethod
+    def limpiar_estatus_crear(cls, v):
+        if v is None:
+            return None
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, str):
+            limpio = v.strip().lower()
+            if not limpio or limpio in {"null", "none", "sin_info", "sin informacion", "sin información", "n/a", "s/d", "-"}:
+                return None
+            if limpio in {"true", "1", "si", "sí", "funcional", "activo", "operativo"}:
+                return True
+            if limpio in {"false", "0", "no", "inactivo", "fuera de servicio"}:
+                return False
         return v
 
     @model_validator(mode="after")
@@ -139,7 +156,7 @@ class EquipoActualizar(BaseModel):
     nni: Optional[str] = None
     garantia: bool
     fecha_expgarantia: Optional[date] = None
-    estatusfuncional: bool
+    estatusfuncional: Optional[bool] = None
     observaciones: Optional[str] = None
 
     @field_validator("anio_adquisicion", mode="before")
@@ -147,6 +164,23 @@ class EquipoActualizar(BaseModel):
     def limpiar_anio_edicion(cls, v):
         if v is None or (isinstance(v, str) and not v.strip()):
             return None
+        return v
+
+    @field_validator("estatusfuncional", mode="before")
+    @classmethod
+    def limpiar_estatus_edicion(cls, v):
+        if v is None:
+            return None
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, str):
+            limpio = v.strip().lower()
+            if not limpio or limpio in {"null", "none", "sin_info", "sin informacion", "sin información", "n/a", "s/d", "-"}:
+                return None
+            if limpio in {"true", "1", "si", "sí", "funcional", "activo", "operativo"}:
+                return True
+            if limpio in {"false", "0", "no", "inactivo", "fuera de servicio"}:
+                return False
         return v
 
     @model_validator(mode="after")
@@ -172,7 +206,7 @@ class EquipoRespuesta(BaseModel):
     nni: Optional[str] = None
     garantia: Optional[bool] = False
     fecha_expgarantia: Optional[date] = None
-    estatusfuncional: Optional[bool] = True
+    estatusfuncional: Optional[bool] = None
     observaciones: Optional[str] = None
     model_config = ConfigDict(from_attributes=True)
 

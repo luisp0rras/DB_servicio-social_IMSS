@@ -83,7 +83,7 @@ class Equipo(Base):
     nni = Column(String(60), unique=True, nullable=True, index=True)
     garantia = Column(Boolean, nullable=False, default=False)
     fecha_expgarantia = Column(Date, nullable=True, index=True)
-    estatusfuncional = Column(Boolean, nullable=False, default=True)
+    estatusfuncional = Column(Boolean, nullable=True, default=None)
     observaciones = Column(Text, nullable=True)
     # Bandera de control para asegurar un único correo preventivo cuando falten <= 7 días para vencer
     alerta_garantia_7d_enviada = Column(Boolean, nullable=False, default=False)
