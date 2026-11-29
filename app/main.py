@@ -191,13 +191,36 @@ def eliminar_archivo_fisico_seguro(ruta_archivo: Optional[str]) -> None:
 
 def normalizar_codigo_opcional(valor: Optional[str]) -> Optional[str]:
     """
-    Convierte cadenas vacías, espacios en blanco o el texto literal 'null' en None (NULL en SQL),
+    Convierte cadenas vacías, espacios en blanco o leyendas de ausencia ('Sin NNI',
+    'Sin número de serie', 'S/N', 'N/A', 'null', etc.) en None (NULL en SQL),
     evitando falsos choques con las restricciones UNIQUE de sn y nni en PostgreSQL.
     """
     if valor is None:
         return None
     limpio = str(valor).strip()
-    if not limpio or limpio.lower() == "null":
+    if not limpio or limpio.lower() in {
+        "null", "none", "n/a", "s/d", "s/n", "-", "sin nni", "sin sn",
+        "sin serie", "sin numero de serie", "sin número de serie",
+        "sin informacion", "sin información"
+    }:
+        return None
+    return limpio
+
+def normalizar_texto_opcional(valor: Optional[str]) -> Optional[str]:
+    """
+    Normaliza campos de texto provenientes de CSV o formularios (área, subárea,
+    marca, modelo, observaciones) convirtiendo celdas vacías o leyendas genéricas
+    en None (NULL en PostgreSQL) para que SIGEM muestre la leyenda estandarizada.
+    """
+    if valor is None:
+        return None
+    limpio = str(valor).strip()
+    if not limpio or limpio.lower() in {
+        "null", "none", "n/a", "s/d", "-",
+        "sin informacion", "sin información",
+        "sin marca", "sin modelo", "sin marca/modelo", "sin marca / modelo",
+        "sin observaciones"
+    }:
         return None
     return limpio
 
@@ -224,7 +247,7 @@ def parsear_estatus_funcional(valor: Optional[str]) -> Optional[bool]:
     Interpreta el estatus funcional de un equipo desde CSV o filtro:
     - Vacío, 'null', 'sin información', 's/d', 'n/a' -> None (Sin información)
     - 'SI', 'TRUE', '1', 'FUNCIONAL', 'ACTIVO', 'OPERATIVO' -> True (Funcional)
-    - 'NO', 'FALSE', '0', 'INACTIVO', 'FUERA DE SERVICIO', 'DAÑADO', 'BAJA' -> False (Inactivo)
+    - 'NO', 'FALSE', '0', 'INACTIVO', 'FUERA DE SERVICIO', 'FUERA DE SERVICIO/INACTIVO' -> False (Fuera de servicio/Inactivo)
     """
     if valor is None:
         return None
@@ -235,20 +258,24 @@ def parsear_estatus_funcional(valor: Optional[str]) -> Optional[bool]:
         return None
     if limpio in {"true", "1", "si", "sí", "t", "yes", "funcional", "activo", "operativo"}:
         return True
-    if limpio in {"false", "0", "no", "f", "inactivo", "fuera de servicio", "no funcional", "dañado", "danado", "baja"}:
+    if limpio in {
+        "false", "0", "no", "f", "inactivo", "fuera de servicio",
+        "fuera de servicio/inactivo", "fuera de servicio / inactivo",
+        "no funcional", "dañado", "danado", "baja"
+    }:
         return False
     return None
 
 def formatear_identificador_equipo(nni: Optional[str], sn: Optional[str]) -> str:
     """
     Devuelve el NNI si existe; si está vacío o nulo, recurre al SN (SN: ...);
-    si ninguno existe, devuelve 'Sin información'.
+    si ninguno existe, devuelve 'Sin NNI / Sin número de serie'.
     """
     if nni and str(nni).strip() and str(nni).strip().lower() != "null":
         return str(nni).strip()
     if sn and str(sn).strip() and str(sn).strip().lower() != "null":
         return f"SN: {str(sn).strip()}"
-    return "Sin información"
+    return "Sin NNI / Sin número de serie"
 
 def formatear_fecha_es(fecha_val: Optional[date], corta: bool = False) -> str:
     """Formatea una fecha a español natural (ej. '21 de noviembre de 2026' o '21 nov 2026')."""
@@ -829,10 +856,17 @@ def construir_consulta_equipos(
         est_limpio = str(estatusfuncional).strip().lower()
         if est_limpio in {"true", "1", "si", "sí", "funcional"}:
             consulta = consulta.filter(models.Equipo.estatusfuncional.is_(True))
-        elif est_limpio in {"false", "0", "no", "inactivo"}:
+        elif est_limpio in {"false", "0", "no", "inactivo", "fuera de servicio", "fuera de servicio/inactivo"}:
             consulta = consulta.filter(models.Equipo.estatusfuncional.is_(False))
         elif est_limpio in {"sin_info", "sin info", "sin informacion", "sin información", "null"}:
             consulta = consulta.filter(models.Equipo.estatusfuncional.is_(None))
+        elif est_limpio in {"atencion", "revisar", "fuera_y_sin_info"}:
+            consulta = consulta.filter(
+                or_(
+                    models.Equipo.estatusfuncional.is_(False),
+                    models.Equipo.estatusfuncional.is_(None)
+                )
+            )
     if buscar_texto:
         consulta = consulta.filter(
             (models.Equipo.nombre_equipo.ilike(f"%{buscar_texto}%")) |
@@ -1068,7 +1102,14 @@ def exportar_equipos_excel(
         resumen_filtros.append(f"Garantía: {'Con garantía' if garantia else 'Sin garantía'}")
     if estatusfuncional and str(estatusfuncional).strip():
         est_l = str(estatusfuncional).strip().lower()
-        est_lbl = "Funcional" if est_l in {"true", "1", "si", "sí", "funcional"} else ("Inactivo" if est_l in {"false", "0", "no", "inactivo"} else "Sin información")
+        if est_l in {"true", "1", "si", "sí", "funcional"}:
+            est_lbl = "Funcional"
+        elif est_l in {"false", "0", "no", "inactivo", "fuera de servicio", "fuera de servicio/inactivo"}:
+            est_lbl = "Fuera de servicio/Inactivo"
+        elif est_l in {"atencion", "revisar", "fuera_y_sin_info"}:
+            est_lbl = "Fuera de servicio/Inactivo y Sin información"
+        else:
+            est_lbl = "Sin información"
         resumen_filtros.append(f"Estatus: {est_lbl}")
     if buscar_texto:
         resumen_filtros.append(f"Búsqueda: '{buscar_texto}'")
@@ -1094,22 +1135,28 @@ def exportar_equipos_excel(
         celda.alignment = Alignment(horizontal="center", vertical="center")
     for eq in equipos:
         vigencia = f"Vence: {eq.fecha_expgarantia}" if eq.garantia else "Sin garantía"
-        estatus = "FUNCIONAL" if eq.estatusfuncional is True else ("FUERA DE SERVICIO" if eq.estatusfuncional is False else "SIN INFORMACIÓN")
+        estatus = (
+            "Funcional" if eq.estatusfuncional is True
+            else ("Fuera de servicio/Inactivo" if eq.estatusfuncional is False else "Sin información")
+        )
+        sin_marca_ni_modelo = (not eq.marca) and (not eq.modelo)
+        marca_excel = "Sin marca/modelo" if sin_marca_ni_modelo else (eq.marca or "Sin marca")
+        modelo_excel = "Sin marca/modelo" if sin_marca_ni_modelo else (eq.modelo or "Sin modelo")
         fila = [
             eq.id_equipo,
             eq.nombre_equipo or "Sin información",
             hospitales.get(eq.id_hospital, "Sin hospital"),
             eq.area or "Sin información",
             eq.subarea or "Sin información",
-            eq.marca or "Sin información",
-            eq.modelo or "Sin información",
+            marca_excel,
+            modelo_excel,
             eq.anio_adquisicion if eq.anio_adquisicion is not None else "Sin información",
-            eq.nni or "Sin información",
-            eq.sn or "Sin información",
+            eq.nni or "Sin NNI",
+            eq.sn or "Sin número de serie",
             proveedores.get(eq.id_proveedor, "Sin proveedor asignado"),
             vigencia,
             estatus,
-            eq.observaciones or "Sin información"
+            eq.observaciones or "Sin observaciones"
         ]
         ws.append(fila)
         fila_actual = ws.max_row
@@ -1608,6 +1655,7 @@ def obtener_resumen_dashboard(
             "equipos_funcionales": equipos_funcionales,
             "equipos_fuera_servicio": equipos_fuera_servicio,
             "equipos_sin_estatus": equipos_sin_estatus,
+            "equipos_requieren_revision": equipos_fuera_servicio + equipos_sin_estatus,
             "equipos_con_estatus": equipos_con_estatus,
             "porcentaje_disponibilidad": porcentaje_disponibilidad,
             "garantias_alerta": garantias_alerta,
@@ -2058,17 +2106,17 @@ def procesar_importacion_csv_equipos(
             id_hospital=id_hospital,
             id_proveedor=id_proveedor,
             nombre_equipo=nombre_equipo,
-            area=fila_limpia.get("area"),
-            subarea=fila_limpia.get("subarea"),
-            marca=fila_limpia.get("marca"),
-            modelo=fila_limpia.get("modelo"),
+            area=normalizar_texto_opcional(fila_limpia.get("area")),
+            subarea=normalizar_texto_opcional(fila_limpia.get("subarea")),
+            marca=normalizar_texto_opcional(fila_limpia.get("marca")),
+            modelo=normalizar_texto_opcional(fila_limpia.get("modelo")),
             anio_adquisicion=anio_adquisicion,
             sn=sn,
             nni=nni,
             garantia=tiene_garantia,
             fecha_expgarantia=fecha_garantia,
             estatusfuncional=es_funcional,
-            observaciones=fila_limpia.get("observaciones")
+            observaciones=normalizar_texto_opcional(fila_limpia.get("observaciones"))
         )
         db.add(nuevo_equipo)
         db.flush()

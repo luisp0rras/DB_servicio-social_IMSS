@@ -525,17 +525,23 @@
                     </div>
                 </div>
 
-                <!-- KPI 3: Equipos Fuera de Servicio -->
+                <!-- KPI 3: Equipos Fuera de Servicio / Sin información -->
                 <div class="col-6 col-md-4 col-xl-2">
-                    <div class="kpi-card-cmms acento-peligro" onclick="irAEquiposConFiltro({ estatus: 'false' })" title="Ver equipos fuera de servicio">
+                    <div class="kpi-card-cmms acento-peligro" onclick="irAEquiposConFiltro({ estatus: 'atencion' })" title="Ver equipos fuera de servicio/inactivos y sin información de estatus">
                         <div class="kpi-card-top">
                             <span class="kpi-card-label">Fuera de Servicio</span>
                             <span class="kpi-icon-badge kpi-icon-peligro"><i class="bi bi-exclamation-octagon"></i></span>
                         </div>
-                        <div class="kpi-card-value-row">
-                            <span class="kpi-number text-danger" id="kpi-fuera-servicio">-</span>
+                        <div class="kpi-card-value-row flex-wrap gap-2" style="align-items: center;">
+                            <span class="kpi-number text-danger" id="kpi-fuera-servicio"
+                                  onclick="event.stopPropagation(); irAEquiposConFiltro({ estatus: 'false' });"
+                                  title="Filtrar solo Fuera de servicio/Inactivo">-</span>
+                            <span id="kpi-badge-sin-estatus" class="badge-soft-warning"
+                                  style="font-size: 0.72rem; cursor: pointer;"
+                                  onclick="event.stopPropagation(); irAEquiposConFiltro({ estatus: 'sin_info' });"
+                                  title="Filtrar solo equipos con estatus Sin información">0 sin info</span>
                         </div>
-                        <p class="kpi-subtext">Requieren atención</p>
+                        <p class="kpi-subtext" id="kpi-sub-fuera-servicio">Requieren revisión</p>
                     </div>
                 </div>
 
@@ -818,7 +824,7 @@
                                     <label class="form-label small text-muted">Estatus Funcional</label>
                                     <select class="form-select form-select-sm" id="eq-estatus">
                                         <option value="true">Funcional</option>
-                                        <option value="false">Fuera de servicio</option>
+                                        <option value="false">Fuera de servicio/Inactivo</option>
                                         <option value="">Sin información</option>
                                     </select>
                                 </div>
@@ -862,11 +868,10 @@
                                     <code>observaciones</code>
                                 </div>
                                 <ul class="text-muted mb-0 ps-3" style="font-size: 0.78rem;">
-                                    <li><strong>anio_adquisicion:</strong> Año de adquisición en 4 dígitos (ej. <code>2025</code>); es opcional si no se cuenta con el dato.</li>
-                                    <li><strong>sn / nni:</strong> Son opcionales; si un equipo no cuenta con ninguno, deja las celdas vacías (los equipos con SN o NNI duplicado se omiten automáticamente y no se permite subir el mismo archivo CSV dos veces).</li>
-                                    <li><strong>garantia:</strong> Escribe <code>SI</code> o <code>TRUE</code> si tiene garantía vigente, o <code>NO</code> / <code>FALSE</code> si no tiene.</li>
-                                    <li><strong>fecha_expgarantia:</strong> Formato <code>AAAA-MM-DD</code> (ej. <code>2027-06-30</code>) solo cuando <code>garantia</code> sea <code>SI</code>.</li>
-                                    <li><strong>estatusfuncional:</strong> Escribe <code>SI</code> / <code>FUNCIONAL</code> si opera correctamente, <code>NO</code> si está fuera de servicio, o <strong>déjala vacía</strong> si se desconoce (se guardará como <em>Sin información</em>).</li>
+                                    <li><strong>Celdas vacías interpretadas automáticamente:</strong> <code>area</code>, <code>subarea</code> y <code>anio_adquisicion</code> = <em>Sin información</em>; <code>nni</code> = <em>Sin NNI</em>; <code>sn</code> = <em>Sin número de serie</em>; <code>marca</code>/<code>modelo</code> = <em>Sin marca/modelo</em>; <code>garantia</code> = <em>Sin garantía</em>; <code>observaciones</code> = <em>Sin observaciones</em>.</li>
+                                    <li><strong>sn / nni:</strong> Son opcionales; los equipos cuyo SN o NNI ya exista se omiten automáticamente y no se permite subir el mismo archivo CSV dos veces (control SHA-256).</li>
+                                    <li><strong>garantia y fecha_expgarantia:</strong> Escribe <code>SI</code> si tiene garantía vigente (con fecha <code>AAAA-MM-DD</code>, ej. <code>2027-06-30</code>), o <code>NO</code> / celda vacía para <em>Sin garantía</em>.</li>
+                                    <li><strong>estatusfuncional:</strong> <code>SI</code> = <em>Funcional</em>, <code>NO</code> = <em>Fuera de servicio/Inactivo</em>, o <strong>celda vacía</strong> = <em>Sin información</em>.</li>
                                 </ul>
                             </div>
                             <form id="form-subir-csv" class="row g-3 align-items-center">
@@ -989,8 +994,9 @@
                         <select class="form-select form-select-sm" id="filtro-eq-estatus" onchange="cargarEquiposFiltrados()">
                             <option value="">Todos</option>
                             <option value="true">Funcional</option>
-                            <option value="false">Inactivo</option>
+                            <option value="false">Fuera de servicio/Inactivo</option>
                             <option value="sin_info">Sin información</option>
+                            <option value="atencion">Fuera de servicio y Sin info</option>
                         </select>
                     </div>
                     <div class="col-md-2">
@@ -1918,7 +1924,7 @@
                                         <label class="form-label small fw-semibold">Estatus Funcional</label>
                                         <select class="form-select form-select-sm" id="ind-eq-estatus">
                                             <option value="true">Funcional</option>
-                                            <option value="false">Inactivo / Fuera de servicio</option>
+                                            <option value="false">Fuera de servicio/Inactivo</option>
                                             <option value="">Sin información</option>
                                         </select>
                                     </div>
@@ -2010,10 +2016,10 @@
                                     </div>
                                     <ul class="text-muted mb-0 ps-3" style="font-size: 0.78rem;">
                                         <li><strong>Sin filas extra arriba:</strong> La fila 1 debe contener los encabezados exactos (sin títulos ni celdas combinadas).</li>
-                                        <li><strong>anio_adquisicion:</strong> Captura el año en 4 dígitos (ej. <code>2025</code>); si no se conoce, deja la celda vacía.</li>
-                                        <li><strong>sn / nni:</strong> Son opcionales. Los equipos cuyo SN o NNI ya exista en el sistema se omitirán automáticamente, y no se permite subir el mismo archivo dos veces.</li>
-                                        <li><strong>garantia y fecha_expgarantia:</strong> Escribe <code>SI</code> o <code>NO</code>. Cuando sea <code>SI</code>, indica la fecha en formato <code>AAAA-MM-DD</code> (ej. <code>2027-06-30</code>).</li>
-                                        <li><strong>estatusfuncional:</strong> Escribe <code>SI</code> / <code>FUNCIONAL</code> si opera correctamente, <code>NO</code> si está fuera de servicio, o <strong>déjala vacía</strong> si se desconoce (se guardará como <em>Sin información</em>).</li>
+                                        <li><strong>Celdas vacías interpretadas automáticamente:</strong> <code>area</code>, <code>subarea</code> y <code>anio_adquisicion</code> = <em>Sin información</em>; <code>nni</code> = <em>Sin NNI</em>; <code>sn</code> = <em>Sin número de serie</em>; <code>marca</code>/<code>modelo</code> = <em>Sin marca/modelo</em>; <code>garantia</code> = <em>Sin garantía</em>; <code>observaciones</code> = <em>Sin observaciones</em>.</li>
+                                        <li><strong>sn / nni:</strong> Son opcionales. Los equipos cuyo SN o NNI ya exista en el sistema se omitirán automáticamente, y no se permite subir el mismo archivo dos veces (control SHA-256).</li>
+                                        <li><strong>garantia y fecha_expgarantia:</strong> Escribe <code>SI</code> con fecha <code>AAAA-MM-DD</code> (ej. <code>2027-06-30</code>), o <code>NO</code> / celda vacía para <em>Sin garantía</em>.</li>
+                                        <li><strong>estatusfuncional:</strong> <code>SI</code> = <em>Funcional</em>, <code>NO</code> = <em>Fuera de servicio/Inactivo</em>, o <strong>celda vacía</strong> = <em>Sin información</em>.</li>
                                     </ul>
                                 </div>
 
@@ -2145,8 +2151,8 @@
                                 <select class="form-select form-select-sm" id="edit-eq-proveedor"></select>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold">Área *</label>
-                                <input type="text" class="form-control form-control-sm" id="edit-eq-area" required>
+                                <label class="form-label small fw-semibold">Área</label>
+                                <input type="text" class="form-control form-control-sm" id="edit-eq-area" placeholder="Opcional (vacío = Sin información)">
                             </div>
                             <div class="col-md-4">
                                 <label class="form-label small fw-semibold">Subárea</label>
@@ -2156,13 +2162,13 @@
                                 <label class="form-label small fw-semibold">Estatus Funcional</label>
                                 <select class="form-select form-select-sm" id="edit-eq-estatus">
                                     <option value="true">Funcional</option>
-                                    <option value="false">Inactivo / Fuera de servicio</option>
+                                    <option value="false">Fuera de servicio/Inactivo</option>
                                     <option value="">Sin información</option>
                                 </select>
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label small fw-semibold">Marca *</label>
-                                <input type="text" class="form-control form-control-sm" id="edit-eq-marca" required>
+                                <label class="form-label small fw-semibold">Marca</label>
+                                <input type="text" class="form-control form-control-sm" id="edit-eq-marca" placeholder="Opcional">
                             </div>
                             <div class="col-md-3">
                                 <label class="form-label small fw-semibold">Modelo</label>
@@ -2405,23 +2411,48 @@
             return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
         }
 
-        function limpiarTexto(valor, esCodigo = false) {
-            if (valor === null || valor === undefined || valor === "" || valor === "null") {
-                return `<span class="text-muted small">Sin información</span>`;
+        function tieneValorTexto(valor) {
+            if (valor === null || valor === undefined) return false;
+            const limpio = String(valor).trim();
+            return limpio !== "" && limpio.toLowerCase() !== "null";
+        }
+
+        function limpiarTexto(valor, esCodigo = false, textoVacio = "Sin información") {
+            if (!tieneValorTexto(valor)) {
+                return `<span class="text-muted small">${textoVacio}</span>`;
             }
             return esCodigo ? `<code>${valor}</code>` : valor;
         }
 
+        function formatearMarcaModelo(marca, modelo, saltoLinea = false) {
+            const hayMarca = tieneValorTexto(marca);
+            const hayModelo = tieneValorTexto(modelo);
+            if (!hayMarca && !hayModelo) {
+                return `<span class="text-muted small">Sin marca/modelo</span>`;
+            }
+            const mHtml = hayMarca ? marca : `<span class="text-muted small">Sin marca</span>`;
+            const modHtml = hayModelo ? modelo : `<span class="text-muted small">Sin modelo</span>`;
+            if (saltoLinea) {
+                return `${mHtml}<br><small class="text-muted">${hayModelo ? modelo : 'Sin modelo'}</small>`;
+            }
+            return `${mHtml} <span class="text-muted">/</span> ${modHtml}`;
+        }
+
+        function formatearMarcaModeloPlano(marca, modelo) {
+            const hayMarca = tieneValorTexto(marca);
+            const hayModelo = tieneValorTexto(modelo);
+            if (!hayMarca && !hayModelo) return "Sin marca/modelo";
+            return `${hayMarca ? marca : "Sin marca"} / ${hayModelo ? modelo : "Sin modelo"}`;
+        }
+
         function formatearCodigoNNI_SN(nni, sn) {
-            const nniLimpio = (nni !== null && nni !== undefined) ? String(nni).trim() : "";
-            if (nniLimpio && nniLimpio.toLowerCase() !== "null") {
-                return `<code>${nniLimpio}</code>`;
+            if (tieneValorTexto(nni)) {
+                return `<code>${String(nni).trim()}</code>`;
             }
-            const snLimpio = (sn !== null && sn !== undefined) ? String(sn).trim() : "";
-            if (snLimpio && snLimpio.toLowerCase() !== "null") {
-                return `<code>${snLimpio}</code> <small class="text-muted">(SN)</small>`;
+            if (tieneValorTexto(sn)) {
+                return `<code>${String(sn).trim()}</code> <small class="text-muted">(SN)</small>`;
             }
-            return `<span class="text-muted small">Sin información</span>`;
+            return `<span class="text-muted small">Sin NNI / Sin número de serie</span>`;
         }
 
         function alternarPassword(idInput, boton) {
@@ -2468,13 +2499,13 @@
         function renderBadgeEstatusEquipo(estatus, textoLargo = false) {
             if (estatus === true) {
                 return textoLargo
-                    ? `<span class="badge-soft-success"><i class="bi bi-check-circle"></i> Operativo / Funcional</span>`
+                    ? `<span class="badge-soft-success"><i class="bi bi-check-circle"></i> Funcional</span>`
                     : `<span class="badge-soft-success">Funcional</span>`;
             }
             if (estatus === false) {
                 return textoLargo
-                    ? `<span class="badge-soft-danger"><i class="bi bi-exclamation-octagon"></i> Fuera de servicio</span>`
-                    : `<span class="badge-soft-danger">Inactivo</span>`;
+                    ? `<span class="badge-soft-danger"><i class="bi bi-exclamation-octagon"></i> Fuera de servicio/Inactivo</span>`
+                    : `<span class="badge-soft-danger">Fuera de servicio/Inactivo</span>`;
             }
             return textoLargo
                 ? `<span class="badge-soft-neutral"><i class="bi bi-question-circle"></i> Sin información</span>`
@@ -2974,7 +3005,8 @@
             catalogoEquiposCompleto = Array.isArray(equipos) ? equipos : [];
             const setAnios = new Set();
             catalogoEquiposCompleto.forEach(e => {
-                mapaEquipos[e.id_equipo] = `${e.nombre_equipo || 'Equipo #' + e.id_equipo} (NNI: ${e.nni || 'S/N'})`;
+                const codEq = tieneValorTexto(e.nni) ? `NNI: ${e.nni}` : (tieneValorTexto(e.sn) ? `SN: ${e.sn}` : "Sin NNI");
+                mapaEquipos[e.id_equipo] = `${e.nombre_equipo || 'Equipo #' + e.id_equipo} (${codEq})`;
                 if (e.anio_adquisicion !== null && e.anio_adquisicion !== undefined) {
                     setAnios.add(Number(e.anio_adquisicion));
                 }
@@ -3033,7 +3065,7 @@
                 const esCritica = g.semaforo === "VENCIDA";
                 const nniVal = (g.nni && String(g.nni).trim() && String(g.nni).trim().toLowerCase() !== "null") ? String(g.nni).trim() : null;
                 const snVal = (g.sn && String(g.sn).trim() && String(g.sn).trim().toLowerCase() !== "null") ? String(g.sn).trim() : null;
-                const codigoTexto = nniVal ? `NNI: ${nniVal}` : (snVal ? `SN: ${snVal}` : "Sin NNI/SN");
+                const codigoTexto = nniVal ? `NNI: ${nniVal}` : (snVal ? `SN: ${snVal}` : "Sin NNI / Sin número de serie");
                 items.push({
                     uid,
                     categoria: "garantias",
@@ -3058,7 +3090,7 @@
                 const nombreLimpio = m.nombre_equipo || (mapaEquipos[m.id_equipo] ? mapaEquipos[m.id_equipo].split(" (NNI:")[0] : `Equipo #${m.id_equipo}`);
                 const nniVal = (m.nni && String(m.nni).trim() && String(m.nni).trim().toLowerCase() !== "null") ? String(m.nni).trim() : null;
                 const snVal = (m.sn && String(m.sn).trim() && String(m.sn).trim().toLowerCase() !== "null") ? String(m.sn).trim() : null;
-                const codigoTexto = nniVal ? `NNI: ${nniVal}` : (snVal ? `SN: ${snVal}` : "Sin NNI/SN");
+                const codigoTexto = nniVal ? `NNI: ${nniVal}` : (snVal ? `SN: ${snVal}` : "Sin NNI / Sin número de serie");
                 items.push({
                     uid,
                     categoria: "mantenimientos",
@@ -3278,7 +3310,21 @@
                     ring.style.stroke = pct >= 85 ? "#059669" : (pct >= 65 ? "#D97706" : "#DC2626");
                 }
 
-                document.getElementById("kpi-fuera-servicio").textContent = k.equipos_fuera_servicio ?? 0;
+                const fueraServ = k.equipos_fuera_servicio ?? 0;
+                const sinInfoEst = k.equipos_sin_estatus ?? 0;
+                const totalRevisar = k.equipos_requieren_revision ?? (fueraServ + sinInfoEst);
+                document.getElementById("kpi-fuera-servicio").textContent = fueraServ;
+                const badgeSinInfo = document.getElementById("kpi-badge-sin-estatus");
+                if (badgeSinInfo) {
+                    badgeSinInfo.textContent = `${sinInfoEst} sin info`;
+                    badgeSinInfo.className = sinInfoEst > 0 ? "badge-soft-warning" : "badge-soft-neutral";
+                }
+                const subFuera = document.getElementById("kpi-sub-fuera-servicio");
+                if (subFuera) {
+                    subFuera.textContent = totalRevisar > 0
+                        ? `${totalRevisar} por revisar (${fueraServ} inact. · ${sinInfoEst} sin info)`
+                        : "Sin pendientes de revisión";
+                }
                 document.getElementById("kpi-garantias").textContent = k.garantias_alerta ?? 0;
                 document.getElementById("kpi-sub-garantias").textContent = k.garantias_vencidas > 0
                     ? `${k.garantias_vencidas} vencida(s)`
@@ -3966,15 +4012,15 @@
                                 <span>${eq.nombre_equipo || ('Equipo #' + eq.id_equipo)}</span>
                             </button>
                         </td>
-                        <td>${limpiarTexto(eq.area)}${eq.subarea ? '<br><small class="text-muted">' + eq.subarea + '</small>' : ''}</td>
-                        <td>${limpiarTexto(eq.marca)} ${eq.modelo ? '/ ' + eq.modelo : ''}</td>
-                        <td>${limpiarTexto(eq.anio_adquisicion)}</td>
-                        <td>${limpiarTexto(eq.nni, true)}</td>
-                        <td>${limpiarTexto(eq.sn)}</td>
+                        <td>${limpiarTexto(eq.area, false, "Sin información")}<br><small class="text-muted">${tieneValorTexto(eq.subarea) ? eq.subarea : 'Sin información'}</small></td>
+                        <td>${formatearMarcaModelo(eq.marca, eq.modelo, false)}</td>
+                        <td>${limpiarTexto(eq.anio_adquisicion, false, "Sin información")}</td>
+                        <td>${limpiarTexto(eq.nni, true, "Sin NNI")}</td>
+                        <td>${limpiarTexto(eq.sn, false, "Sin número de serie")}</td>
                         <td>${provTexto}</td>
                         <td>${garantiaHtml}</td>
                         <td>${renderBadgeEstatusEquipo(eq.estatusfuncional)}</td>
-                        <td>${limpiarTexto(eq.observaciones)}</td>
+                        <td>${limpiarTexto(eq.observaciones, false, "Sin observaciones")}</td>
                     </tr>`;
                 }).join("");
         }
@@ -4053,10 +4099,10 @@
                             </button>
                         </td>
                         <td>${mapaHospitales[eq.id_hospital] || 'Sin hospital'}<br><small class="text-muted">${textoProv}</small></td>
-                        <td>${limpiarTexto(eq.area)} ${eq.subarea ? '<br><small class="text-muted">' + eq.subarea + '</small>' : ''}</td>
-                        <td>${limpiarTexto(eq.marca)} ${eq.modelo ? '<br><small class="text-muted">' + eq.modelo + '</small>' : ''}</td>
-                        <td>${limpiarTexto(eq.anio_adquisicion)}</td>
-                        <td>NNI: ${limpiarTexto(eq.nni, true)}<br><small class="text-muted">SN: ${limpiarTexto(eq.sn)}</small></td>
+                        <td>${limpiarTexto(eq.area, false, "Sin información")}<br><small class="text-muted">${tieneValorTexto(eq.subarea) ? eq.subarea : 'Sin información'}</small></td>
+                        <td>${formatearMarcaModelo(eq.marca, eq.modelo, true)}</td>
+                        <td>${limpiarTexto(eq.anio_adquisicion, false, "Sin información")}</td>
+                        <td>NNI: ${limpiarTexto(eq.nni, true, "Sin NNI")}<br><small class="text-muted">SN: ${limpiarTexto(eq.sn, false, "Sin número de serie")}</small></td>
                         <td>${eq.garantia ? `<span class="badge-soft-success">Vence: ${limpiarTexto(eq.fecha_expgarantia)}</span>` : '<span class="badge-soft-neutral">Sin garantía</span>'}</td>
                         <td>${renderBadgeEstatusEquipo(eq.estatusfuncional)}</td>
                         <td>
@@ -4308,7 +4354,7 @@
                 badgeEst.textContent = "Funcional";
                 badgeEst.className = "badge-soft-success";
             } else if (eq.estatusfuncional === false) {
-                badgeEst.textContent = "Fuera de servicio";
+                badgeEst.textContent = "Fuera de servicio/Inactivo";
                 badgeEst.className = "badge-soft-danger";
             } else {
                 badgeEst.textContent = "Sin información";
@@ -4316,7 +4362,7 @@
             }
             document.getElementById("exp-badge-hospital").innerHTML = `<i class="bi bi-hospital"></i> ${mapaHospitales[eq.id_hospital] || "Sin hospital"}`;
             document.getElementById("exp-titulo-equipo").textContent = eq.nombre_equipo || `Equipo #${eq.id_equipo}`;
-            document.getElementById("exp-subtitulo-codigos").innerHTML = `NNI: ${limpiarTexto(eq.nni, true)} &nbsp;•&nbsp; SN: ${limpiarTexto(eq.sn, true)}`;
+            document.getElementById("exp-subtitulo-codigos").innerHTML = `NNI: ${limpiarTexto(eq.nni, true, "Sin NNI")} &nbsp;•&nbsp; SN: ${limpiarTexto(eq.sn, true, "Sin número de serie")}`;
 
             // Volver siempre a la pestaña General al abrir
             const btnGeneral = document.getElementById("btn-tab-exp-general");
@@ -4374,27 +4420,27 @@
                 </div>
                 <div class="exp-spec-card">
                     <span class="exp-spec-label"><i class="bi bi-geo-alt"></i> Área / Subárea</span>
-                    <div class="exp-spec-value">${limpiarTexto(eq.area)}${eq.subarea ? ' <span class="text-muted fw-normal">/ ' + eq.subarea + '</span>' : ''}</div>
+                    <div class="exp-spec-value">${limpiarTexto(eq.area, false, "Sin información")} <span class="text-muted fw-normal">/</span> ${limpiarTexto(eq.subarea, false, "Sin información")}</div>
                 </div>
                 <div class="exp-spec-card">
                     <span class="exp-spec-label"><i class="bi bi-tag"></i> Marca</span>
-                    <div class="exp-spec-value">${limpiarTexto(eq.marca)}</div>
+                    <div class="exp-spec-value">${limpiarTexto(eq.marca, false, (!tieneValorTexto(eq.marca) && !tieneValorTexto(eq.modelo)) ? "Sin marca/modelo" : "Sin marca")}</div>
                 </div>
                 <div class="exp-spec-card">
                     <span class="exp-spec-label"><i class="bi bi-box"></i> Modelo</span>
-                    <div class="exp-spec-value">${limpiarTexto(eq.modelo)}</div>
+                    <div class="exp-spec-value">${limpiarTexto(eq.modelo, false, (!tieneValorTexto(eq.marca) && !tieneValorTexto(eq.modelo)) ? "Sin marca/modelo" : "Sin modelo")}</div>
                 </div>
                 <div class="exp-spec-card">
                     <span class="exp-spec-label"><i class="bi bi-calendar-event"></i> Año de Adquisición</span>
-                    <div class="exp-spec-value">${limpiarTexto(eq.anio_adquisicion)}</div>
+                    <div class="exp-spec-value">${limpiarTexto(eq.anio_adquisicion, false, "Sin información")}</div>
                 </div>
                 <div class="exp-spec-card">
                     <span class="exp-spec-label"><i class="bi bi-upc-scan"></i> NNI</span>
-                    <div class="exp-spec-value">${limpiarTexto(eq.nni, true)}</div>
+                    <div class="exp-spec-value">${limpiarTexto(eq.nni, true, "Sin NNI")}</div>
                 </div>
                 <div class="exp-spec-card">
                     <span class="exp-spec-label"><i class="bi bi-hash"></i> Número de Serie (SN)</span>
-                    <div class="exp-spec-value">${limpiarTexto(eq.sn, true)}</div>
+                    <div class="exp-spec-value">${limpiarTexto(eq.sn, true, "Sin número de serie")}</div>
                 </div>
                 <div class="exp-spec-card">
                     <span class="exp-spec-label"><i class="bi bi-building"></i> Proveedor</span>
@@ -4410,7 +4456,7 @@
                 </div>
                 <div class="exp-spec-card full-width">
                     <span class="exp-spec-label"><i class="bi bi-card-text"></i> Observaciones</span>
-                    <div class="exp-spec-value fw-normal">${limpiarTexto(eq.observaciones)}</div>
+                    <div class="exp-spec-value fw-normal">${limpiarTexto(eq.observaciones, false, "Sin observaciones")}</div>
                 </div>
             `;
         }
@@ -4436,7 +4482,7 @@
                         <td>${provNom}</td>
                         <td>${limpiarTexto(m.fecha)}</td>
                         <td>${limpiarTexto(m.prox_fecha)}</td>
-                        <td>${limpiarTexto(m.observaciones)}</td>
+                        <td>${limpiarTexto(m.observaciones, false, "Sin observaciones")}</td>
                     </tr>`;
                 }).join("");
             } catch (err) {
@@ -4581,8 +4627,8 @@
 
             document.getElementById("transf-eq-id").value = eq.id_equipo;
             document.getElementById("transf-eq-hosp-origen-id").value = eq.id_hospital || "";
-            document.getElementById("transf-eq-titulo").textContent = `${eq.nombre_equipo || 'Equipo #' + eq.id_equipo} (${eq.marca || 'S/M'} ${eq.modelo || ''})`;
-            document.getElementById("transf-eq-codigos").textContent = `NNI: ${eq.nni || 'Sin información'} | SN: ${eq.sn || 'Sin información'}`;
+            document.getElementById("transf-eq-titulo").textContent = `${eq.nombre_equipo || 'Equipo #' + eq.id_equipo} (${formatearMarcaModeloPlano(eq.marca, eq.modelo)})`;
+            document.getElementById("transf-eq-codigos").textContent = `NNI: ${tieneValorTexto(eq.nni) ? eq.nni : 'Sin NNI'} | SN: ${tieneValorTexto(eq.sn) ? eq.sn : 'Sin número de serie'}`;
             document.getElementById("transf-eq-origen-badge").textContent = mapaHospitales[eq.id_hospital] || "Sin hospital asignado";
             document.getElementById("transf-eq-motivo").value = "";
 
@@ -4727,9 +4773,9 @@
                 id_hospital: hospVal ? parseInt(hospVal) : null,
                 id_proveedor: provVal ? parseInt(provVal) : null,
                 nombre_equipo: document.getElementById("edit-eq-nombre").value,
-                area: document.getElementById("edit-eq-area").value,
-                subarea: document.getElementById("edit-eq-subarea").value || null,
-                marca: document.getElementById("edit-eq-marca").value,
+                area: document.getElementById("edit-eq-area").value.trim() || null,
+                subarea: document.getElementById("edit-eq-subarea").value.trim() || null,
+                marca: document.getElementById("edit-eq-marca").value.trim() || null,
                 modelo: document.getElementById("edit-eq-modelo").value || null,
                 anio_adquisicion: parsearAnioInput("edit-eq-anio-adquisicion"),
                 sn: document.getElementById("edit-eq-sn").value.trim() || null,
@@ -4833,8 +4879,8 @@
             selEq.innerHTML = `<option value="">Selecciona un equipo (${filtrados.length})...</option>` +
                 filtrados.map(e => {
                     const nom = e.nombre_equipo || `Equipo #${e.id_equipo}`;
-                    const cod = e.nni ? `NNI: ${e.nni}` : (e.sn ? `SN: ${e.sn}` : "Sin NNI/SN");
-                    const marcaMod = `${e.marca || "Sin información"} / ${e.modelo || "Sin información"}`;
+                    const cod = tieneValorTexto(e.nni) ? `NNI: ${e.nni}` : (tieneValorTexto(e.sn) ? `SN: ${e.sn}` : "Sin NNI / Sin número de serie");
+                    const marcaMod = formatearMarcaModeloPlano(e.marca, e.modelo);
                     return `<option value="${e.id_equipo}">${nom} — ${cod} (${marcaMod})</option>`;
                 }).join("");
 
@@ -4862,11 +4908,12 @@
             }
             document.getElementById("mant-prev-nombre").textContent = eq.nombre_equipo || `Equipo #${eq.id_equipo}`;
             const hospNom = mapaHospitales[eq.id_hospital] || "Sin hospital";
-            document.getElementById("mant-prev-area").textContent = `${hospNom} • ${eq.area || "Sin área"}`;
-            document.getElementById("mant-prev-marca").textContent = (eq.marca && String(eq.marca).trim()) ? eq.marca : "Sin información";
-            document.getElementById("mant-prev-modelo").textContent = (eq.modelo && String(eq.modelo).trim()) ? eq.modelo : "Sin información";
-            document.getElementById("mant-prev-nni").textContent = (eq.nni && String(eq.nni).trim()) ? eq.nni : "Sin información";
-            document.getElementById("mant-prev-sn").textContent = (eq.sn && String(eq.sn).trim()) ? eq.sn : "Sin información";
+            const sinAmbosMM = !tieneValorTexto(eq.marca) && !tieneValorTexto(eq.modelo);
+            document.getElementById("mant-prev-area").textContent = `${hospNom} • ${tieneValorTexto(eq.area) ? eq.area : "Sin información"}`;
+            document.getElementById("mant-prev-marca").textContent = tieneValorTexto(eq.marca) ? eq.marca : (sinAmbosMM ? "Sin marca/modelo" : "Sin marca");
+            document.getElementById("mant-prev-modelo").textContent = tieneValorTexto(eq.modelo) ? eq.modelo : (sinAmbosMM ? "Sin marca/modelo" : "Sin modelo");
+            document.getElementById("mant-prev-nni").textContent = tieneValorTexto(eq.nni) ? eq.nni : "Sin NNI";
+            document.getElementById("mant-prev-sn").textContent = tieneValorTexto(eq.sn) ? eq.sn : "Sin número de serie";
             wrap.classList.remove("d-none");
         }
         
@@ -4900,7 +4947,7 @@
                         <td><span class="badge-soft-neutral">${limpiarTexto(m.tipo_mantenimiento)}</span></td>
                         <td>${limpiarTexto(m.fecha)}</td>
                         <td>${limpiarTexto(m.prox_fecha)}</td>
-                        <td>${limpiarTexto(m.observaciones)}</td>
+                        <td>${limpiarTexto(m.observaciones, false, "Sin observaciones")}</td>
                         ${colAccion}
                     </tr>`;
                 }).join("");
@@ -5276,7 +5323,7 @@
                       filtrados.map(m => {
                           const eq = obtenerEquipoPorId(m.id_equipo);
                           const nomEq = eq && eq.nombre_equipo ? eq.nombre_equipo : `Equipo #${m.id_equipo}`;
-                          const cod = eq && eq.nni ? `NNI: ${eq.nni}` : (eq && eq.sn ? `SN: ${eq.sn}` : "Sin NNI/SN");
+                          const cod = eq && tieneValorTexto(eq.nni) ? `NNI: ${eq.nni}` : (eq && tieneValorTexto(eq.sn) ? `SN: ${eq.sn}` : "Sin NNI / Sin número de serie");
                           const provNom = m.id_proveedor ? (mapaProveedores[m.id_proveedor] || `Prov #${m.id_proveedor}`) : "Sin proveedor";
                           return `<option value="${m.id_mantenimiento}">Mant #${m.id_mantenimiento} (${m.fecha}) — ${nomEq} [${cod}] · ${provNom}</option>`;
                       }).join("");
@@ -5313,7 +5360,7 @@
                     : `<option value="">Selecciona un equipo (${filtrados.length})...</option>` +
                       filtrados.map(e => {
                           const nom = e.nombre_equipo || `Equipo #${e.id_equipo}`;
-                          const cod = e.nni ? `NNI: ${e.nni}` : (e.sn ? `SN: ${e.sn}` : "Sin NNI/SN");
+                          const cod = tieneValorTexto(e.nni) ? `NNI: ${e.nni}` : (tieneValorTexto(e.sn) ? `SN: ${e.sn}` : "Sin NNI / Sin número de serie");
                           const hospNom = mapaHospitales[e.id_hospital] || "Sin hospital";
                           return `<option value="${e.id_equipo}">${nom} — ${cod} (${hospNom})</option>`;
                       }).join("");
@@ -5382,8 +5429,8 @@
 
                 const eqNombre = eq && eq.nombre_equipo ? eq.nombre_equipo : `Equipo #${m.id_equipo}`;
                 const eqHosp = eq && eq.id_hospital ? (mapaHospitales[eq.id_hospital] || `Hospital #${eq.id_hospital}`) : "Sin hospital";
-                const eqMarcaMod = eq ? `${eq.marca || "Sin información"} / ${eq.modelo || "Sin información"}` : "Sin información";
-                const eqNniSn = eq ? `NNI: ${eq.nni || "Sin información"} · SN: ${eq.sn || "Sin información"}` : "Sin información";
+                const eqMarcaMod = eq ? formatearMarcaModeloPlano(eq.marca, eq.modelo) : "Sin marca/modelo";
+                const eqNniSn = eq ? `NNI: ${tieneValorTexto(eq.nni) ? eq.nni : "Sin NNI"} · SN: ${tieneValorTexto(eq.sn) ? eq.sn : "Sin número de serie"}` : "Sin NNI · Sin número de serie";
 
                 cont.innerHTML = `
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-1 mb-1">
@@ -5429,19 +5476,19 @@
                         <div>
                             <span class="mant-equipo-preview-label">Hospital / Área</span>
                             <span class="mant-equipo-preview-value">${hospNom}</span>
-                            <div class="text-muted" style="font-size: 0.74rem;">${eq.area || "Sin área"}${eq.subarea ? ' / ' + eq.subarea : ''}</div>
+                            <div class="text-muted" style="font-size: 0.74rem;">${tieneValorTexto(eq.area) ? eq.area : "Sin información"} / ${tieneValorTexto(eq.subarea) ? eq.subarea : "Sin información"}</div>
                         </div>
                         <div>
                             <span class="mant-equipo-preview-label">Marca / Modelo</span>
-                            <span class="mant-equipo-preview-value">${eq.marca || "Sin información"} / ${eq.modelo || "Sin información"}</span>
+                            <span class="mant-equipo-preview-value">${formatearMarcaModeloPlano(eq.marca, eq.modelo)}</span>
                         </div>
                         <div>
                             <span class="mant-equipo-preview-label">NNI</span>
-                            <span class="mant-equipo-preview-value">${eq.nni || "Sin información"}</span>
+                            <span class="mant-equipo-preview-value">${tieneValorTexto(eq.nni) ? eq.nni : "Sin NNI"}</span>
                         </div>
                         <div>
                             <span class="mant-equipo-preview-label">Número de Serie (SN)</span>
-                            <span class="mant-equipo-preview-value">${eq.sn || "Sin información"}</span>
+                            <span class="mant-equipo-preview-value">${tieneValorTexto(eq.sn) ? eq.sn : "Sin número de serie"}</span>
                         </div>
                     </div>
                 `;

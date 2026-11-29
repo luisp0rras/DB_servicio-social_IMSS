@@ -94,17 +94,27 @@ class EquipoCrear(BaseModel):
     id_hospital: Optional[int] = None
     id_proveedor: Optional[int] = None
     nombre_equipo: str
-    area: str
+    area: Optional[str] = None
     subarea: Optional[str] = None
-    marca: str
+    marca: Optional[str] = None
     modelo: Optional[str] = None
     anio_adquisicion: Optional[int] = Field(None, ge=1950, le=2100)
     sn: Optional[str] = None
     nni: Optional[str] = None
-    garantia: bool
+    garantia: bool = False
     fecha_expgarantia: Optional[date] = None
     estatusfuncional: Optional[bool] = None
     observaciones: Optional[str] = None
+
+    @field_validator("area", "subarea", "marca", "modelo", "observaciones", mode="before")
+    @classmethod
+    def limpiar_textos_crear(cls, v):
+        if v is None:
+            return None
+        if isinstance(v, str):
+            limpio = v.strip()
+            return limpio if limpio else None
+        return v
 
     @field_validator("anio_adquisicion", mode="before")
     @classmethod
@@ -126,7 +136,7 @@ class EquipoCrear(BaseModel):
                 return None
             if limpio in {"true", "1", "si", "sí", "funcional", "activo", "operativo"}:
                 return True
-            if limpio in {"false", "0", "no", "inactivo", "fuera de servicio"}:
+            if limpio in {"false", "0", "no", "inactivo", "fuera de servicio", "fuera de servicio/inactivo", "fuera de servicio / inactivo"}:
                 return False
         return v
 
@@ -142,22 +152,33 @@ class EquipoCrear(BaseModel):
 class EquipoActualizar(BaseModel):
     """
     Formulario para que un Administrador edite un equipo existente.
-    Permite sn y nni opcionales para poder editar equipos antiguos que no contaban con ese dato.
+    Permite campos opcionales (área, marca, sn, nni, estatus) para editar equipos
+    provenientes de hojas de cálculo incompletas sin perder consistencia.
     """
     id_hospital: Optional[int] = None
     id_proveedor: Optional[int] = None
     nombre_equipo: str
-    area: str
+    area: Optional[str] = None
     subarea: Optional[str] = None
-    marca: str
+    marca: Optional[str] = None
     modelo: Optional[str] = None
     anio_adquisicion: Optional[int] = Field(None, ge=1950, le=2100)
     sn: Optional[str] = None
     nni: Optional[str] = None
-    garantia: bool
+    garantia: bool = False
     fecha_expgarantia: Optional[date] = None
     estatusfuncional: Optional[bool] = None
     observaciones: Optional[str] = None
+
+    @field_validator("area", "subarea", "marca", "modelo", "observaciones", mode="before")
+    @classmethod
+    def limpiar_textos_edicion(cls, v):
+        if v is None:
+            return None
+        if isinstance(v, str):
+            limpio = v.strip()
+            return limpio if limpio else None
+        return v
 
     @field_validator("anio_adquisicion", mode="before")
     @classmethod
@@ -179,7 +200,7 @@ class EquipoActualizar(BaseModel):
                 return None
             if limpio in {"true", "1", "si", "sí", "funcional", "activo", "operativo"}:
                 return True
-            if limpio in {"false", "0", "no", "inactivo", "fuera de servicio"}:
+            if limpio in {"false", "0", "no", "inactivo", "fuera de servicio", "fuera de servicio/inactivo", "fuera de servicio / inactivo"}:
                 return False
         return v
 
