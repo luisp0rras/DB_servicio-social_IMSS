@@ -41,6 +41,7 @@ CREATE TABLE equipos (
 	subarea VARCHAR(60),
 	marca VARCHAR(60),
 	modelo VARCHAR(60),
+	anio_adquisicion INT CHECK (anio_adquisicion IS NULL OR (anio_adquisicion BETWEEN 1950 AND 2100)),
 	sn VARCHAR(60) UNIQUE,
 	nni VARCHAR(60) UNIQUE,
 	garantia BOOLEAN NOT NULL,
@@ -150,3 +151,20 @@ ADD COLUMN IF NOT EXISTS alerta_mant_7d_enviada BOOLEAN NOT NULL DEFAULT FALSE;
 
 ALTER TABLE mantenimientos
 ADD COLUMN IF NOT EXISTS alerta_vencimiento_enviada BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- 14. Migración segura: columna anio_adquisicion en tabla equipos (idempotente)
+ALTER TABLE equipos
+ADD COLUMN IF NOT EXISTS anio_adquisicion INT;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint
+        WHERE conname = 'chk_equipos_anio_adquisicion'
+    ) THEN
+        ALTER TABLE equipos
+        ADD CONSTRAINT chk_equipos_anio_adquisicion
+        CHECK (anio_adquisicion IS NULL OR (anio_adquisicion BETWEEN 1950 AND 2100));
+    END IF;
+END $$;

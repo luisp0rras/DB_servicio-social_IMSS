@@ -51,11 +51,17 @@ def leer_hashes_csv_importados() -> dict:
             return {}
     return {}
 
-def guardar_hash_csv_importado(hash_csv: str, id_inventario: int, nombre_archivo: str) -> None:
-    """Registra la huella digital SHA-256 de un CSV importado exitosamente."""
+def guardar_hash_csv_importado(
+    hash_csv: str,
+    id_inventario: Optional[int],
+    nombre_archivo: str,
+    id_hospital: Optional[int] = None
+) -> None:
+    """Registra la huella digital SHA-256 de un CSV importado exitosamente (desde inventario o catálogo directo)."""
     registros = leer_hashes_csv_importados()
     registros[hash_csv] = {
         "id_inventario": id_inventario,
+        "id_hospital": id_hospital,
         "archivo": nombre_archivo,
         "fecha": datetime.now().isoformat(timespec="seconds")
     }
@@ -194,6 +200,24 @@ def normalizar_codigo_opcional(valor: Optional[str]) -> Optional[str]:
     if not limpio or limpio.lower() == "null":
         return None
     return limpio
+
+def parsear_anio_adquisicion(valor: Optional[str]) -> Optional[int]:
+    """
+    Convierte el año de adquisición de un CSV/formulario en un entero válido (1950–2100).
+    Tolera valores vacíos, 'null', 'S/D' o decimales exportados por Excel como '2024.0'.
+    """
+    if valor is None:
+        return None
+    limpio = str(valor).strip()
+    if not limpio or limpio.lower() in {"null", "none", "n/a", "s/d", "sin informacion", "sin información", "-"}:
+        return None
+    try:
+        anio = int(float(limpio))
+        if 1950 <= anio <= 2100:
+            return anio
+    except (ValueError, TypeError):
+        pass
+    return None
 
 def formatear_identificador_equipo(nni: Optional[str], sn: Optional[str]) -> str:
     """
@@ -981,7 +1005,7 @@ def exportar_equipos_excel(
         top=Side(style="thin", color="CBD5E1"),
         bottom=Side(style="thin", color="CBD5E1")
     )
-    ws.merge_cells("A1:M1")
+    ws.merge_cells("A1:N1")
     ws["A1"] = "INSTITUTO MEXICANO DEL SEGURO SOCIAL - REPORTE DE EQUIPO BIOMÉDICO"
     ws["A1"].fill = relleno_verde
     ws["A1"].font = fuente_titulo
@@ -1009,7 +1033,7 @@ def exportar_equipos_excel(
     if buscar_texto:
         resumen_filtros.append(f"Búsqueda: '{buscar_texto}'")
     texto_criterios = " | ".join(resumen_filtros) if resumen_filtros else "Catálogo General"
-    ws.merge_cells("A2:M2")
+    ws.merge_cells("A2:N2")
     ws["A2"] = f"Fecha de emisión: {date.today()}   —   Criterios aplicados: {texto_criterios}   —   Total de equipos: {len(equipos)}"
     ws["A2"].fill = relleno_subtitulo
     ws["A2"].font = fuente_subtitulo
@@ -1017,7 +1041,7 @@ def exportar_equipos_excel(
     ws.row_dimensions[2].height = 20
     encabezados = [
         "ID", "Nombre del Equipo", "Hospital", "Área", "Subárea",
-        "Marca", "Modelo", "NNI", "Número de Serie (SN)", "Proveedor",
+        "Marca", "Modelo", "Año de Adquisición", "NNI", "Número de Serie (SN)", "Proveedor",
         "Garantía / Vigencia", "Estatus Funcional", "Observaciones"
     ]
     ws.append([])
@@ -1039,6 +1063,7 @@ def exportar_equipos_excel(
             eq.subarea or "Sin información",
             eq.marca or "Sin información",
             eq.modelo or "Sin información",
+            eq.anio_adquisicion if eq.anio_adquisicion is not None else "Sin información",
             eq.nni or "Sin información",
             eq.sn or "Sin información",
             proveedores.get(eq.id_proveedor, "Sin proveedor asignado"),
@@ -1905,35 +1930,36 @@ def forzar_envio_alertas_hitos(
     return {"mensaje": detalle}
 
 # ==========================================================
-# 10. IMPORTACIÓN MASIVA DE EQUIPOS DESDE CSV
+# 10. IMPORTACIÓN MASIVA DE EQUIPOS DESDE CSV (INVENTARIO Y CATÁLOGO DIRECTO)
 # ==========================================================
-@app.post("/inventarios/{id_inventario}/importar-csv", tags=["Inventarios"])
-def importar_equipos_csv(
-    id_inventario: int,
-    archivo_csv: UploadFile = File(...),
-    db: Session = Depends(get_db)
-):
+def procesar_importacion_csv_equipos(
+    db: Session,
+    contenido_bytes: bytes,
+    nombre_archivo: str,
+    id_hospital: int,
+    id_inventario: Optional[int] = None,
+    id_proveedor: Optional[int] = None
+) -> dict:
     """
-    Importa lotes de equipos desde un archivo CSV:
+    Motor reutilizable para importar lotes de equipos desde CSV:
     - Bloquea la resubida de un mismo archivo CSV mediante firma SHA-256 persistente.
+    - Soporta la columna anio_adquisicion (y variantes como año_adquisicion / anio).
     - Permite importar equipos sin NNI ni SN siempre que tengan al menos nombre_equipo.
     - Si una fila incluye SN o NNI, valida y omite duplicados contra toda la base de datos.
     """
-    inventario = db.query(models.Inventario).filter(models.Inventario.id_inventario == id_inventario).first()
-    if not inventario:
-        raise HTTPException(status_code=404, detail="El inventario no existe.")
-    if inventario.estado == "FINALIZADO":
-        raise HTTPException(status_code=400, detail="Este inventario ya está FINALIZADO y no admite más equipos.")
-
-    contenido_bytes = archivo_csv.file.read()
     hash_archivo = hashlib.sha256(contenido_bytes).hexdigest()
     historial_csv = leer_hashes_csv_importados()
 
     if hash_archivo in historial_csv:
         previo = historial_csv[hash_archivo]
+        origen_previo = (
+            f"Inventario #{previo.get('id_inventario')}"
+            if previo.get("id_inventario")
+            else f"Catálogo Directo (Hospital #{previo.get('id_hospital', '?')})"
+        )
         raise HTTPException(
             status_code=400,
-            detail=f"Este archivo CSV ya fue importado anteriormente (Inventario #{previo.get('id_inventario')} el {previo.get('fecha')}). Para evitar duplicados, no se permite subir el mismo archivo dos veces."
+            detail=f"Este archivo CSV ya fue importado anteriormente ({origen_previo} el {previo.get('fecha')}). Para evitar duplicados, no se permite subir el mismo archivo dos veces."
         )
 
     try:
@@ -1964,17 +1990,32 @@ def importar_equipos_csv(
 
         garantia_txt = str(fila_limpia.get("garantia", "")).upper()
         tiene_garantia = garantia_txt in ["TRUE", "1", "SI", "SÍ", "T", "YES"]
+        fecha_garantia = fila_limpia.get("fecha_expgarantia") if tiene_garantia else None
+        # Proteger restricción CHECK de PostgreSQL si marcaron garantía=SI pero dejaron fecha vacía
+        if tiene_garantia and not fecha_garantia:
+            tiene_garantia = False
+
         estatus_txt = str(fila_limpia.get("estatusfuncional", "TRUE")).upper()
         es_funcional = estatus_txt in ["TRUE", "1", "SI", "SÍ", "T", "YES", "FUNCIONAL"]
-        fecha_garantia = fila_limpia.get("fecha_expgarantia") if tiene_garantia else None
+
+        valor_anio = (
+            fila_limpia.get("anio_adquisicion")
+            or fila_limpia.get("año_adquisicion")
+            or fila_limpia.get("ano_adquisicion")
+            or fila_limpia.get("anio")
+            or fila_limpia.get("año")
+        )
+        anio_adquisicion = parsear_anio_adquisicion(valor_anio)
 
         nuevo_equipo = models.Equipo(
-            id_hospital=inventario.id_hospital,
+            id_hospital=id_hospital,
+            id_proveedor=id_proveedor,
             nombre_equipo=nombre_equipo,
             area=fila_limpia.get("area"),
             subarea=fila_limpia.get("subarea"),
             marca=fila_limpia.get("marca"),
             modelo=fila_limpia.get("modelo"),
+            anio_adquisicion=anio_adquisicion,
             sn=sn,
             nni=nni,
             garantia=tiene_garantia,
@@ -1984,21 +2025,83 @@ def importar_equipos_csv(
         )
         db.add(nuevo_equipo)
         db.flush()
-        vinculo = models.InventarioEquipo(
-            id_inventario=id_inventario,
-            id_equipo=nuevo_equipo.id_equipo
-        )
-        db.add(vinculo)
+
+        if id_inventario is not None:
+            vinculo = models.InventarioEquipo(
+                id_inventario=id_inventario,
+                id_equipo=nuevo_equipo.id_equipo
+            )
+            db.add(vinculo)
         equipos_insertados += 1
 
     db.commit()
-    guardar_hash_csv_importado(hash_archivo, id_inventario, archivo_csv.filename or "archivo.csv")
+    guardar_hash_csv_importado(
+        hash_archivo,
+        id_inventario,
+        nombre_archivo or "archivo.csv",
+        id_hospital=id_hospital
+    )
 
     return {
         "mensaje": "Importación de CSV completada con éxito",
         "id_inventario": id_inventario,
-        "id_hospital_asignado": inventario.id_hospital,
+        "id_hospital_asignado": id_hospital,
         "equipos_registrados": equipos_insertados,
         "duplicados_omitidos": len(equipos_omitidos),
         "detalle_omitidos": equipos_omitidos
     }
+
+@app.post("/inventarios/{id_inventario}/importar-csv", tags=["Inventarios"])
+def importar_equipos_csv(
+    id_inventario: int,
+    archivo_csv: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
+    """Importa lotes de equipos desde un archivo CSV dentro de un inventario activo."""
+    inventario = db.query(models.Inventario).filter(models.Inventario.id_inventario == id_inventario).first()
+    if not inventario:
+        raise HTTPException(status_code=404, detail="El inventario no existe.")
+    if inventario.estado == "FINALIZADO":
+        raise HTTPException(status_code=400, detail="Este inventario ya está FINALIZADO y no admite más equipos.")
+
+    contenido_bytes = archivo_csv.file.read()
+    return procesar_importacion_csv_equipos(
+        db=db,
+        contenido_bytes=contenido_bytes,
+        nombre_archivo=archivo_csv.filename or "archivo.csv",
+        id_hospital=inventario.id_hospital,
+        id_inventario=id_inventario
+    )
+
+@app.post("/equipos/importar-csv", tags=["Equipos"])
+def importar_equipos_csv_directo(
+    id_admin: int = Query(..., description="ID del Administrador que importa el lote de equipos"),
+    id_hospital: int = Form(..., description="ID del Hospital destino al que se asignarán los equipos"),
+    id_proveedor: Optional[int] = Form(None, description="Proveedor opcional para todo el lote importado"),
+    archivo_csv: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
+    """
+    Importa lotes de equipos desde un archivo CSV directamente a un hospital desde la sección
+    de Equipos Médicos sin necesidad de abrir un levantamiento de inventario.
+    """
+    verificar_es_admin(db, id_admin)
+
+    hospital = db.query(models.Hospital).filter(models.Hospital.id_hospital == id_hospital).first()
+    if not hospital:
+        raise HTTPException(status_code=404, detail="El hospital seleccionado no existe.")
+
+    if id_proveedor is not None:
+        proveedor = db.query(models.Proveedor).filter(models.Proveedor.id_proveedor == id_proveedor).first()
+        if not proveedor:
+            raise HTTPException(status_code=404, detail="El proveedor seleccionado no existe.")
+
+    contenido_bytes = archivo_csv.file.read()
+    return procesar_importacion_csv_equipos(
+        db=db,
+        contenido_bytes=contenido_bytes,
+        nombre_archivo=archivo_csv.filename or "archivo.csv",
+        id_hospital=id_hospital,
+        id_inventario=None,
+        id_proveedor=id_proveedor
+    )

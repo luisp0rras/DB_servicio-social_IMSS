@@ -1,7 +1,7 @@
 import re
 from datetime import date, datetime
 from typing import Optional, List, Literal
-from pydantic import BaseModel, EmailStr, ConfigDict, model_validator, field_validator
+from pydantic import BaseModel, EmailStr, ConfigDict, Field, model_validator, field_validator
 
 # ==========================================================
 # 1. MOLDES PARA HOSPITALES
@@ -98,12 +98,20 @@ class EquipoCrear(BaseModel):
     subarea: Optional[str] = None
     marca: str
     modelo: Optional[str] = None
-    sn: str
-    nni: str
+    anio_adquisicion: Optional[int] = Field(None, ge=1950, le=2100)
+    sn: Optional[str] = None
+    nni: Optional[str] = None
     garantia: bool
     fecha_expgarantia: Optional[date] = None
     estatusfuncional: bool
     observaciones: Optional[str] = None
+
+    @field_validator("anio_adquisicion", mode="before")
+    @classmethod
+    def limpiar_anio_crear(cls, v):
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
+        return v
 
     @model_validator(mode="after")
     def validar_regla_garantia(self):
@@ -126,12 +134,20 @@ class EquipoActualizar(BaseModel):
     subarea: Optional[str] = None
     marca: str
     modelo: Optional[str] = None
+    anio_adquisicion: Optional[int] = Field(None, ge=1950, le=2100)
     sn: Optional[str] = None
     nni: Optional[str] = None
     garantia: bool
     fecha_expgarantia: Optional[date] = None
     estatusfuncional: bool
     observaciones: Optional[str] = None
+
+    @field_validator("anio_adquisicion", mode="before")
+    @classmethod
+    def limpiar_anio_edicion(cls, v):
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
+        return v
 
     @model_validator(mode="after")
     def validar_regla_garantia_edicion(self):
@@ -151,6 +167,7 @@ class EquipoRespuesta(BaseModel):
     subarea: Optional[str] = None
     marca: Optional[str] = None
     modelo: Optional[str] = None
+    anio_adquisicion: Optional[int] = None
     sn: Optional[str] = None
     nni: Optional[str] = None
     garantia: Optional[bool] = False

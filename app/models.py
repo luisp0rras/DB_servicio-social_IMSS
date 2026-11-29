@@ -78,6 +78,7 @@ class Equipo(Base):
     subarea = Column(String(60), nullable=True)
     marca = Column(String(60), nullable=True, index=True)
     modelo = Column(String(60), nullable=True)
+    anio_adquisicion = Column(Integer, nullable=True)
     sn = Column(String(60), unique=True, nullable=True, index=True)
     nni = Column(String(60), unique=True, nullable=True, index=True)
     garantia = Column(Boolean, nullable=False, default=False)
