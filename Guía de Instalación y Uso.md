@@ -118,37 +118,40 @@ WHERE correo = 'tu_correo@ejemplo.com';
 
 ### 1. Panel de Control
 - Al entrar verás **6 recuadros KPI** clicables (equipos totales, disponibilidad operativa, fuera de servicio, garantías a 30 días, mantenimientos y unidades médicas).
+- Los equipos sin estatus conocido se registran como **Sin información** para no inflar el conteo de equipos fuera de servicio.
 - Debajo tienes **Estado por Unidad Médica** (clic en cualquier hospital para ver solo sus equipos) y la **Agenda de Alertas** ordenada por urgencia.
 - En la barra superior puedes buscar cualquier equipo por nombre, `NNI` o `SN` sin importar en qué sección estés, y revisar la **campanita** de notificaciones.
 
-### 2. Levantamiento de Inventarios e Importación CSV
-1. Entra a **Inventarios** (puedes alternar entre vista de **Tarjetas** y **Lista**).
-2. Haz clic en **Iniciar Nuevo Inventario**, elige el hospital (o regístralo ahí mismo si es nuevo), la fecha y los participantes.
+### 2. Levantamiento de Inventarios, Hospitales e Importación CSV
+1. Entra a **Inventarios** (puedes alternar entre vista de **Tarjetas** y **Lista**). Si necesitas ver, agregar, editar o eliminar unidades médicas, usa el botón **Hospitales**.
+2. Haz clic en **Iniciar Nuevo Inventario**, escribe la **ciudad** para filtrar los hospitales de esa localidad, elige el hospital (o regístralo ahí mismo si es nuevo), la fecha y los participantes.
 3. Se abrirá una pantalla enfocada únicamente en ese inventario con dos formas de captura:
-   - **Registro Manual:** Captura equipo por equipo. Los campos `SN` y `NNI` son opcionales si el equipo no cuenta con ellos.
+   - **Registro Manual:** Captura equipo por equipo (incluyendo año de adquisición y estatus *Funcional*, *Fuera de servicio* o *Sin información*). Los campos `SN` y `NNI` son opcionales si el equipo no cuenta con ellos.
    - **Importación Masiva desde Excel / CSV:**
      1. Descarga la **Plantilla CSV de Ejemplo** desde la misma pestaña.
-     2. Prepara tu archivo en Excel cuidando que la fila 1 tenga exactamente los encabezados esperados (`nombre_equipo`, `area`, `subarea`, `marca`, `modelo`, `sn`, `nni`, `garantia`, `fecha_expgarantia`, `estatusfuncional`, `observaciones`).
-     3. Deja las celdas vacías en lugar de escribir textos como *"Sin marca"* o *"Sin modelo"* para mantener limpios los filtros.
+     2. Prepara tu archivo en Excel cuidando que la fila 1 tenga exactamente los encabezados esperados (`nombre_equipo`, `area`, `subarea`, `marca`, `modelo`, `anio_adquisicion`, `sn`, `nni`, `garantia`, `fecha_expgarantia`, `estatusfuncional`, `observaciones`).
+     3. Deja las celdas vacías en lugar de escribir textos como *"Sin marca"* o *"Sin modelo"*. Si la celda de `estatusfuncional` queda vacía, se guardará automáticamente como **Sin información**.
      4. Guarda en Excel como **CSV UTF-8 (delimitado por comas) (*.csv)**.
      5. Arrastra el archivo a la zona punteada y presiona **Importar CSV**.
      - *Seguridad:* El sistema calcula la huella `SHA-256` del archivo para evitar que se suba dos veces el mismo CSV por error, y omite automáticamente equipos cuyo `SN` o `NNI` ya exista en la base de datos.
 4. Cuando termines el censo, presiona **Finalizar Inventario** para bloquear nuevas ediciones. Puedes descargar su reporte en **Exportar (.xlsx)** en cualquier momento.
 
 ### 3. Catálogo de Equipos Médicos y Expediente Unificado
-- Usa los filtros superiores para combinar búsqueda por texto, inventario, hospital, proveedor, área, marca, garantía o estatus, y exporta esa selección exacta a Excel.
+- Usa los filtros superiores para combinar búsqueda por texto, inventario, hospital, proveedor, área, marca, **año de adquisición**, garantía o estatus (*Funcional*, *Inactivo* o *Sin información*), y exporta esa selección exacta a Excel.
 - Haz clic en el **nombre de cualquier equipo** (o en el ícono de expediente) para abrir su **Ficha Unificada** con 4 pestañas: *General*, *Mantenimientos*, *Transferencias* y *Documentos*, más accesos rápidos para editarlo, transferirlo o cargarle un archivo.
-- Para dar de alta una adquisición nueva sin abrir un inventario, usa **+ Nuevo Equipo**.
+- Para dar de alta equipos sin abrir un inventario, usa **+ Nuevo Equipo**, que cuenta con dos pestañas:
+  - **Registro Individual / Varios:** Escribe la **ciudad** para filtrar el hospital, llena los datos del equipo y, si vas a capturar varios seguidos, activa **Añadir varios equipos** (o usa **Guardar y añadir otro**) para mantener la ventana abierta conservando Ciudad, Hospital, Proveedor y Área.
+  - **Importación Masiva desde CSV:** Elige ciudad, hospital (y proveedor opcional), revisa el recordatorio de columnas y arrastra tu archivo `.csv`.
 - Para mover un equipo a otra unidad médica, usa el botón de **Transferir** (flechas encontradas); el cambio actualiza el hospital actual y guarda el registro con fecha y motivo/oficio en la bitácora.
 
 ### 4. Mantenimientos
-- Al hacer clic en **Registrar Mantenimiento**, selecciona primero el **Hospital** y usa el buscador por `NNI`, `SN` o nombre para ubicar el equipo rápidamente.
-- Antes de guardar, el recuadro de vista previa te confirmará el nombre, área, marca, modelo, `NNI` y `SN` del equipo elegido.
+- Al hacer clic en **Registrar Mantenimiento**, escribe primero la **Ciudad** (opcional) para filtrar la lista de hospitales, elige el **Hospital** y usa el buscador por `NNI`, `SN` o nombre para ubicar el equipo rápidamente.
+- Selecciona el equipo de la lista y confirma sus datos en el recuadro de vista previa (nombre, área, marca, modelo, `NNI` y `SN`) antes de guardar.
 - Si capturas una **Próxima Fecha Programada**, el sistema comenzará a monitorearla automáticamente en la campanita (30 días) y enviará el aviso por correo cuando falten 7 días o si llega a vencerse.
 
 ### 5. Proveedores y Documentos
 - En **Proveedores** puedes alternar entre **Tarjetas** (con enlaces rápidos a correo y teléfono) y **Lista**. Si eliminas un proveedor, los equipos y mantenimientos anteriores conservan su historial sin borrarse.
-- En **Documentos**, al presionar **Subir Documento**, elige si el archivo pertenece a un **Inventario**, **Mantenimiento** o **Equipo Médico**. Usa los filtros dinámicos (hospital, fecha, proveedor o `NNI`/`SN`), revisa la tarjeta de confirmación y arrastra tu PDF o imagen a la zona punteada.
+- En **Documentos**, al presionar **Subir Documento**, elige si el archivo pertenece a un **Inventario**, **Mantenimiento** o **Equipo Médico**. Usa los filtros dinámicos (ciudad, hospital, fecha, proveedor o `NNI`/`SN`), elige el registro en la lista, confirma los datos en la tarjeta de vista previa y arrastra tu PDF o imagen a la zona punteada.
 
 ### 6. Mi Perfil y Usuarios
 - En **Mi Perfil** cada usuario puede subir su foto local, cambiar su `username` y actualizar su contraseña.
