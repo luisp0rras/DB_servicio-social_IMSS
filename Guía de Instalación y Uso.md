@@ -76,7 +76,7 @@ SMTP_PASSWORD=tu_contrasena_de_aplicacion_de_16_letras
 ```
 
 > **Sobre Gmail (`SMTP_PASSWORD`):** Gmail no acepta tu contraseña normal para aplicaciones externas. Debes activar la *Verificación en dos pasos* en tu cuenta de Google, ir a **Contraseñas de aplicaciones**, generar una para "SIGEM" y pegar ese código de 16 caracteres (sin espacios) en `SMTP_PASSWORD`.
-> **Modo sin internet:** Si usarás el sistema 100 % offline, puedes dejar los campos `SMTP_*` vacíos; el resto de la plataforma funcionará sin problema.
+> **Operación sin internet:** Si usarás el sistema dentro de una intranet sin salida a internet, puedes dejar los campos `SMTP_*` vacíos; todos los módulos locales y la campanita de alertas funcionarán sin problema.
 
 ### 6. Arrancar el servidor
 
@@ -91,6 +91,8 @@ Si quieres que otras computadoras conectadas a la **misma red local (Wi-Fi o Eth
 ```powershell
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
+
+> **Nota:** Al arrancar, FastAPI verifica automáticamente que la tabla `usuarios` admita el rol `INACTIVO` (migración segura para bases de datos creadas con versiones anteriores).
 
 Luego abre tu navegador en:
 - **Aplicación web:** `http://127.0.0.1:8000`
@@ -110,15 +112,18 @@ SET rol = 'ADMIN'
 WHERE correo = 'tu_correo@ejemplo.com';
 ```
 
-3. Cierra sesión en la web y vuelve a iniciar sesión. Ya verás habilitados todos los botones de administración y el módulo **Usuarios** en el menú lateral. A partir de aquí podrás dar rol `ADMIN` a otras personas directo desde la interfaz.
+3. Cierra sesión en la web y vuelve a iniciar sesión. Ya verás habilitados todos los botones de administración y el módulo **Usuarios** en el menú lateral. A partir de aquí podrás dar rol `ADMIN`, cambiar a `EMPLEADO` o bloquear cuentas como `INACTIVO` directo desde la interfaz.
 
 ---
 
 ## Parte 3: Guía de Uso Diario
 
 ### 1. Panel de Control
-- Al entrar verás **6 recuadros KPI** clicables (equipos totales, disponibilidad operativa, fuera de servicio, garantías a 30 días, mantenimientos y unidades médicas).
-- Los equipos sin estatus conocido se registran como **Sin información** para no inflar el conteo de equipos fuera de servicio.
+- Al entrar verás **6 recuadros KPI** clicables:
+  - **Equipos Registrados:** Conteo total con desglose de operando y sin estatus.
+  - **Disponibilidad:** Porcentaje calculado únicamente sobre los equipos con estatus conocido (`Funcional` y `Fuera de servicio/Inactivo`).
+  - **Fuera de Servicio:** Muestra en rojo los equipos confirmados como `Fuera de servicio/Inactivo` y en una etiqueta ámbar los que están en `Sin información` (pendientes de clasificación). Puedes hacer clic en el **recuadro** para ver ambos grupos juntos, en el **número rojo** para filtrar solo inactivos, o en la **etiqueta ámbar** para filtrar solo *Sin información*.
+  - **Garantías (30d)**, **Mantenimientos** y **Unidades Médicas**.
 - Debajo tienes **Estado por Unidad Médica** (clic en cualquier hospital para ver solo sus equipos) y la **Agenda de Alertas** ordenada por urgencia.
 - En la barra superior puedes buscar cualquier equipo por nombre, `NNI` o `SN` sin importar en qué sección estés, y revisar la **campanita** de notificaciones.
 
@@ -126,18 +131,25 @@ WHERE correo = 'tu_correo@ejemplo.com';
 1. Entra a **Inventarios** (puedes alternar entre vista de **Tarjetas** y **Lista**). Si necesitas ver, agregar, editar o eliminar unidades médicas, usa el botón **Hospitales**.
 2. Haz clic en **Iniciar Nuevo Inventario**, escribe la **ciudad** para filtrar los hospitales de esa localidad, elige el hospital (o regístralo ahí mismo si es nuevo), la fecha y los participantes.
 3. Se abrirá una pantalla enfocada únicamente en ese inventario con dos formas de captura:
-   - **Registro Manual:** Captura equipo por equipo (incluyendo año de adquisición y estatus *Funcional*, *Fuera de servicio* o *Sin información*). Los campos `SN` y `NNI` son opcionales si el equipo no cuenta con ellos.
+   - **Registro Manual:** Captura equipo por equipo (incluyendo año de adquisición y estatus *Funcional*, *Fuera de servicio/Inactivo* o *Sin información*). Los campos `SN` y `NNI` son opcionales si el equipo no cuenta con ellos.
    - **Importación Masiva desde Excel / CSV:**
      1. Descarga la **Plantilla CSV de Ejemplo** desde la misma pestaña.
      2. Prepara tu archivo en Excel cuidando que la fila 1 tenga exactamente los encabezados esperados (`nombre_equipo`, `area`, `subarea`, `marca`, `modelo`, `anio_adquisicion`, `sn`, `nni`, `garantia`, `fecha_expgarantia`, `estatusfuncional`, `observaciones`).
-     3. Deja las celdas vacías en lugar de escribir textos como *"Sin marca"* o *"Sin modelo"*. Si la celda de `estatusfuncional` queda vacía, se guardará automáticamente como **Sin información**.
+     3. Deja las celdas vacías cuando no tengas el dato; SIGEM las guarda como `NULL` en la base de datos y las muestra automáticamente con su leyenda estandarizada en pantalla y Excel:
+        - `area`, `subarea`, `anio_adquisicion` vacías -> **Sin información**
+        - `nni` vacía -> **Sin NNI**
+        - `sn` vacía -> **Sin número de serie**
+        - `marca` / `modelo` vacías -> **Sin marca/modelo** (o **Sin marca** / **Sin modelo** si falta solo uno)
+        - `garantia` vacía o `NO` -> **Sin garantía**
+        - `estatusfuncional`: `SI` -> **Funcional**, `NO` -> **Fuera de servicio/Inactivo**, celda vacía -> **Sin información**
+        - `observaciones` vacía -> **Sin observaciones**
      4. Guarda en Excel como **CSV UTF-8 (delimitado por comas) (*.csv)**.
      5. Arrastra el archivo a la zona punteada y presiona **Importar CSV**.
      - *Seguridad:* El sistema calcula la huella `SHA-256` del archivo para evitar que se suba dos veces el mismo CSV por error, y omite automáticamente equipos cuyo `SN` o `NNI` ya exista en la base de datos.
 4. Cuando termines el censo, presiona **Finalizar Inventario** para bloquear nuevas ediciones. Puedes descargar su reporte en **Exportar (.xlsx)** en cualquier momento.
 
 ### 3. Catálogo de Equipos Médicos y Expediente Unificado
-- Usa los filtros superiores para combinar búsqueda por texto, inventario, hospital, proveedor, área, marca, **año de adquisición**, garantía o estatus (*Funcional*, *Inactivo* o *Sin información*), y exporta esa selección exacta a Excel.
+- Usa los filtros superiores para combinar búsqueda por texto, inventario, hospital, proveedor, área, marca, **año de adquisición**, garantía o estatus (*Funcional*, *Fuera de servicio/Inactivo*, *Sin información* o *Fuera de servicio y Sin info*), y exporta esa selección exacta a Excel.
 - Haz clic en el **nombre de cualquier equipo** (o en el ícono de expediente) para abrir su **Ficha Unificada** con 4 pestañas: *General*, *Mantenimientos*, *Transferencias* y *Documentos*, más accesos rápidos para editarlo, transferirlo o cargarle un archivo.
 - Para dar de alta equipos sin abrir un inventario, usa **+ Nuevo Equipo**, que cuenta con dos pestañas:
   - **Registro Individual / Varios:** Escribe la **ciudad** para filtrar el hospital, llena los datos del equipo y, si vas a capturar varios seguidos, activa **Añadir varios equipos** (o usa **Guardar y añadir otro**) para mantener la ventana abierta conservando Ciudad, Hospital, Proveedor y Área.
@@ -155,7 +167,7 @@ WHERE correo = 'tu_correo@ejemplo.com';
 
 ### 6. Mi Perfil y Usuarios
 - En **Mi Perfil** cada usuario puede subir su foto local, cambiar su `username` y actualizar su contraseña.
-- En **Usuarios** (solo `ADMIN`) se pueden cambiar roles entre `EMPLEADO` y `ADMIN`, bloquear cuentas dejándolas como `INACTIVO` o eliminar usuarios.
+- En **Usuarios** (solo `ADMIN`) se pueden cambiar roles entre `EMPLEADO` y `ADMIN`, bloquear cuentas dejándolas como `INACTIVO` (mostrando confirmación inmediata y bloqueando el inicio de sesión) o eliminar usuarios.
 
 ---
 
@@ -167,4 +179,5 @@ WHERE correo = 'tu_correo@ejemplo.com';
 | `Error al conectar con la base de datos` en `/health-db` | Servicio de PostgreSQL detenido o datos erróneos en `.env` | Verifica que PostgreSQL esté corriendo y que usuario, contraseña, puerto (`5432`) y nombre de BD coincidan en `.env`. |
 | No se ven los cambios visuales tras actualizar el código | Caché del navegador | Recarga la página con **`Ctrl + F5`** (recarga forzada). |
 | No salen los correos de alertas o recuperación | Sin internet o contraseña normal de Gmail en `.env` | Verifica tu conexión y asegúrate de usar una **Contraseña de aplicación** de 16 caracteres de Google en `SMTP_PASSWORD`. |
-| Error `Este archivo CSV ya fue importado` | Protección anti-duplicados `SHA-256` | Ese mismo archivo ya se cargó antes. Si cancelas/eliminas el inventario anterior, la huella se libera automáticamente. |
+| Error `Este archivo CSV ya fue importado` | Protección anti-duplicados `SHA-256` | Si cancelas un inventario, la huella se libera sola. Si borraste equipos cargados por **Catálogo Directo** y necesitas resubir exactamente el mismo CSV, elimina esa entrada (o el archivo) en `archivos_subidos/.csv_importados.json`. |
+| Error al cambiar un usuario a `INACTIVO` en una BD antigua | Restricción `CHECK` antigua en `usuarios.rol` | Reinicia `uvicorn` (aplica la migración automática) o ejecuta la sección 16 de `sql/01_tablas.sql` en pgAdmin 4. |
