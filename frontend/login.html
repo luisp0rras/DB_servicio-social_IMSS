@@ -11,200 +11,160 @@
     <!-- Hoja de estilos minimalista institucional -->
     <link rel="stylesheet" href="/app/css/styles.css">
     <style>
-        body {
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 1.5rem;
-        }
-        .login-wrapper {
-            width: 100%;
-            max-width: 440px;
-            background-color: var(--bg-tarjeta);
-            border: 1px solid var(--borde-fino);
-            border-radius: 12px;
-            overflow: hidden;
-            box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
-        }
-        .login-banner {
-            background-color: var(--verde-imss);
-            color: #FFFFFF;
-            padding: 1.75rem 1.5rem;
-            text-align: center;
-            border-bottom: 3px solid var(--dorado-sutil);
-        }
-        .nav-tabs-clean {
-            border-bottom: 1px solid var(--borde-fino);
-            display: flex;
-        }
-        .nav-tabs-clean button {
-            flex: 1;
-            background: transparent;
-            border: none;
-            padding: 0.85rem;
-            font-size: 0.9rem;
-            font-weight: 500;
-            color: var(--texto-secundario);
-            border-bottom: 2px solid transparent;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-        .nav-tabs-clean button.activo {
-            color: var(--verde-imss);
-            font-weight: 600;
-            border-bottom-color: var(--verde-imss);
-        }
+        #barra-tabs-acceso .activo { display: none; }
     </style>
 </head>
 <body>
 
-<div class="login-wrapper">
-    <!-- Encabezado Institucional IMSS -->
-    <div class="text-center p-4" style="background-color: #13322B; border-bottom: 3px solid #A68250;">
-        <div class="mb-3 d-inline-flex align-items-center justify-content-center" 
-             style="width: 68px; height: 68px; border-radius: 18px; background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(166, 130, 80, 0.45); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);">
-            <i class="bi bi-hospital" style="font-size: 2.1rem; color: #FFFFFF;"></i>
+<div class="acceso-layout">
+    <!-- Panel institucional -->
+    <aside class="acceso-institucional">
+        <div class="acceso-marca">
+            <div class="logo-insignia"><i class="bi bi-hospital"></i></div>
+            <div>
+                <div class="acceso-marca-nombre">SIGEM</div>
+                <div class="acceso-marca-sub">Biomédica IMSS</div>
+            </div>
         </div>
-        <h4 class="fw-bold text-white mb-1">Biomédica IMSS</h4>
-        <p class="mb-0" style="color: #A68250; font-size: 0.85rem;">Sistema de Gestión e Inventario de Equipo Médico</p>
-    </div>
+        <div class="acceso-mensaje">
+            <h1>Sistema Integral de Gestión de Equipo Médico</h1>
+            <p>Inventarios, mantenimientos, garantías y transferencias de las unidades médicas en un solo lugar. Funciona dentro de la red hospitalaria aun sin conexión a internet.</p>
+        </div>
+        <div class="acceso-pie">Ingeniería Biomédica · IMSS Chihuahua</div>
+    </aside>
 
-    <!-- Pestañas de navegación (Login / Registro) -->
-    <div class="nav-tabs-clean" id="barra-tabs-acceso">
-        <button id="btn-tab-login" class="activo" onclick="mostrarTab('login')">Iniciar Sesión</button>
-        <button id="btn-tab-registro" onclick="mostrarTab('registro')">Crear Cuenta</button>
-    </div>
+    <!-- Formularios de acceso -->
+    <main class="acceso-formulario">
+        <div class="acceso-caja">
+            <!-- Alerta dinámica para mensajes de éxito o error -->
+            <div id="alerta-login" class="alert d-none small py-2" role="alert"></div>
 
-    <div class="p-4">
-        <!-- Alerta dinámica para mensajes de éxito o error -->
-        <div id="alerta-login" class="alert d-none small py-2" role="alert"></div>
-
-        <!-- ======================================================
-             PANEL 1: INICIAR SESIÓN
-             ====================================================== -->
-        <form id="form-login">
-            <div class="mb-3">
-                <label class="form-label small fw-medium text-muted">Correo electrónico</label>
-                <input type="email" class="form-control" id="login-correo" placeholder="nombre@imss.gob.mx" autocomplete="email" required>
-            </div>
-            <div class="mb-2">
-                <label class="form-label small fw-medium text-muted">Contraseña</label>
-                <div class="password-box">
-                    <input type="password" class="form-control" id="login-password" placeholder="••••••••" autocomplete="current-password" required>
-                    <button type="button" class="btn-toggle-pass" onclick="alternarPassword('login-password', this)" title="Mostrar u ocultar contraseña">
-                        <i class="bi bi-eye"></i>
-                    </button>
-                </div>
-            </div>
-            <div class="text-end mb-4">
-                <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none small" 
-                        style="color: var(--verde-acento);" onclick="mostrarTab('recuperar')">
-                    ¿Olvidaste tu contraseña?
-                </button>
-            </div>
-            <button type="submit" class="btn btn-primario w-100 py-2" id="btn-submit-login">
-                Entrar al Sistema
-            </button>
-        </form>
-
-        <!-- ======================================================
-             PANEL 2: REGISTRO DE NUEVO USUARIO
-             ====================================================== -->
-        <form id="form-registro" class="d-none">
-            <div class="row g-2 mb-2">
-                <div class="col-6">
-                    <label class="form-label small text-muted">Primer Nombre *</label>
-                    <input type="text" class="form-control" id="reg-nombre1" maxlength="20" required>
-                </div>
-                <div class="col-6">
-                    <label class="form-label small text-muted">Segundo Nombre</label>
-                    <input type="text" class="form-control" id="reg-nombre2" maxlength="20">
-                </div>
-            </div>
-            <div class="row g-2 mb-2">
-                <div class="col-6">
-                    <label class="form-label small text-muted">Primer Apellido *</label>
-                    <input type="text" class="form-control" id="reg-apellido1" maxlength="30" required>
-                </div>
-                <div class="col-6">
-                    <label class="form-label small text-muted">Segundo Apellido</label>
-                    <input type="text" class="form-control" id="reg-apellido2" maxlength="30">
-                </div>
-            </div>
-            <div class="mb-2">
-                <label class="form-label small text-muted">Nombre de usuario (opcional)</label>
-                <input type="text" class="form-control" id="reg-username" maxlength="50" placeholder="ej. luis_biomedica">
-            </div>
-            <div class="mb-2">
-                <label class="form-label small text-muted">Correo electrónico *</label>
-                <input type="email" class="form-control" id="reg-correo" required>
-            </div>
-            <div class="mb-4">
-                <label class="form-label small text-muted">Contraseña *</label>
-                <div class="password-box">
-                    <input type="password" class="form-control" id="reg-password" minlength="4" required>
-                    <button type="button" class="btn-toggle-pass" onclick="alternarPassword('reg-password', this)" title="Mostrar u ocultar contraseña">
-                        <i class="bi bi-eye"></i>
-                    </button>
-                </div>
-            </div>
-            <button type="submit" class="btn btn-primario w-100 py-2" id="btn-submit-registro">
-                Registrar Cuenta
-            </button>
-        </form>
-
-        <!-- ======================================================
-             PANEL 3: RECUPERACIÓN DE CONTRASEÑA (CÓDIGO OTP 6 DÍGITOS)
-             ====================================================== -->
-        <div id="panel-recuperar" class="d-none">
-            <h6 class="fw-bold mb-1">Restablecer Contraseña</h6>
-            <p class="text-muted small mb-3">Te enviaremos un código de verificación de 6 dígitos a tu correo registrado.</p>
-
-            <!-- Paso 1 de recuperación: Solicitar código al correo -->
-            <form id="form-solicitar-codigo">
+            <!-- ======================================================
+                 PANEL 1: INICIAR SESIÓN
+                 ====================================================== -->
+            <form id="form-login">
+                <h2>Iniciar sesión</h2>
+                <p class="acceso-intro">Ingresa con tu correo institucional.</p>
                 <div class="mb-3">
-                    <label class="form-label small fw-medium text-muted">Correo electrónico registrado</label>
-                    <input type="email" class="form-control" id="rec-correo" placeholder="tu_correo@ejemplo.com" required>
+                    <label class="form-label" for="login-correo">Correo electrónico</label>
+                    <input type="email" class="form-control" id="login-correo" placeholder="nombre@imss.gob.mx" autocomplete="email" required>
                 </div>
-                <button type="submit" class="btn btn-primario w-100 py-2 mb-2" id="btn-enviar-codigo">
-                    Enviar Código al Correo
-                </button>
-            </form>
-
-            <!-- Paso 2 de recuperación: Validar código OTP y asignar nueva contraseña -->
-            <form id="form-confirmar-codigo" class="d-none">
-                <div class="mb-3">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <label class="form-label small fw-medium text-muted mb-1">Código de 6 dígitos recibido</label>
-                        <button type="button" class="btn btn-link btn-sm p-0 text-decoration-none" 
-                                style="font-size: 0.75rem; color: var(--verde-acento);" onclick="reiniciarPasoRecuperacion()">
-                            Cambiar correo / Reenviar
-                        </button>
+                <div class="mb-2">
+                    <div class="d-flex justify-content-between align-items-baseline">
+                        <label class="form-label" for="login-password">Contraseña</label>
+                        <button type="button" class="btn-enlace small" onclick="mostrarTab('recuperar')">¿La olvidaste?</button>
                     </div>
-                    <input type="text" class="form-control text-center fw-bold" id="rec-codigo" 
-                           maxlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="123456" 
-                           oninput="this.value = this.value.replace(/[^0-9]/g, '')" required>
-                </div>
-                <div class="mb-4">
-                    <label class="form-label small fw-medium text-muted">Nueva Contraseña</label>
                     <div class="password-box">
-                        <input type="password" class="form-control" id="rec-nueva-password" minlength="4" placeholder="••••••••" required>
-                        <button type="button" class="btn-toggle-pass" onclick="alternarPassword('rec-nueva-password', this)" title="Mostrar u ocultar contraseña">
+                        <input type="password" class="form-control" id="login-password" autocomplete="current-password" required>
+                        <button type="button" class="btn-toggle-pass" onclick="alternarPassword('login-password', this)" title="Mostrar u ocultar contraseña">
                             <i class="bi bi-eye"></i>
                         </button>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-primario w-100 py-2 mb-2" id="btn-confirmar-codigo">
-                    Guardar Nueva Contraseña
-                </button>
+                <button type="submit" class="btn btn-primario w-100 mt-4" id="btn-submit-login">Entrar</button>
             </form>
 
-            <button type="button" class="btn btn-secundario w-100 btn-sm mt-1" onclick="mostrarTab('login')">
-                <i class="bi bi-arrow-left me-1"></i> Volver al Inicio de Sesión
-            </button>
+            <!-- ======================================================
+                 PANEL 2: REGISTRO DE NUEVO USUARIO
+                 ====================================================== -->
+            <form id="form-registro" class="d-none">
+                <h2>Crear cuenta</h2>
+                <p class="acceso-intro">Tu cuenta inicia como empleado; un administrador puede ampliar tus permisos.</p>
+                <div class="row g-3 mb-3">
+                    <div class="col-6">
+                        <label class="form-label" for="reg-nombre1">Primer nombre</label>
+                        <input type="text" class="form-control" id="reg-nombre1" maxlength="20" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" for="reg-nombre2">Segundo nombre <span class="text-muted fw-normal">(opcional)</span></label>
+                        <input type="text" class="form-control" id="reg-nombre2" maxlength="20">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" for="reg-apellido1">Primer apellido</label>
+                        <input type="text" class="form-control" id="reg-apellido1" maxlength="30" required>
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label" for="reg-apellido2">Segundo apellido <span class="text-muted fw-normal">(opcional)</span></label>
+                        <input type="text" class="form-control" id="reg-apellido2" maxlength="30">
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="reg-username">Nombre de usuario <span class="text-muted fw-normal">(opcional)</span></label>
+                    <input type="text" class="form-control" id="reg-username" maxlength="50" placeholder="ej. luis_biomedica">
+                </div>
+                <div class="mb-3">
+                    <label class="form-label" for="reg-correo">Correo electrónico</label>
+                    <input type="email" class="form-control" id="reg-correo" required>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label" for="reg-password">Contraseña</label>
+                    <div class="password-box">
+                        <input type="password" class="form-control" id="reg-password" minlength="4" required>
+                        <button type="button" class="btn-toggle-pass" onclick="alternarPassword('reg-password', this)" title="Mostrar u ocultar contraseña">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primario w-100" id="btn-submit-registro">Crear cuenta</button>
+            </form>
+
+            <!-- ======================================================
+                 PANEL 3: RECUPERACIÓN DE CONTRASEÑA (CÓDIGO OTP 6 DÍGITOS)
+                 ====================================================== -->
+            <div id="panel-recuperar" class="d-none">
+                <h2>Restablecer contraseña</h2>
+                <p class="acceso-intro">Te enviaremos un código de 6 dígitos a tu correo registrado.</p>
+
+                <!-- Paso 1 de recuperación: Solicitar código al correo -->
+                <form id="form-solicitar-codigo">
+                    <div class="mb-4">
+                        <label class="form-label" for="rec-correo">Correo electrónico registrado</label>
+                        <input type="email" class="form-control" id="rec-correo" placeholder="nombre@imss.gob.mx" required>
+                    </div>
+                    <button type="submit" class="btn btn-primario w-100" id="btn-enviar-codigo">Enviar código</button>
+                </form>
+
+                <!-- Paso 2 de recuperación: Validar código OTP y asignar nueva contraseña -->
+                <form id="form-confirmar-codigo" class="d-none">
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between align-items-baseline">
+                            <label class="form-label" for="rec-codigo">Código recibido</label>
+                            <button type="button" class="btn-enlace small" onclick="reiniciarPasoRecuperacion()">Cambiar correo o reenviar</button>
+                        </div>
+                        <input type="text" class="form-control text-center" id="rec-codigo" style="letter-spacing: 0.4em; font-variant-numeric: tabular-nums;"
+                               maxlength="6" inputmode="numeric" pattern="[0-9]{6}" placeholder="000000"
+                               oninput="this.value = this.value.replace(/[^0-9]/g, '')" required>
+                    </div>
+                    <div class="mb-4">
+                        <label class="form-label" for="rec-nueva-password">Nueva contraseña</label>
+                        <div class="password-box">
+                            <input type="password" class="form-control" id="rec-nueva-password" minlength="4" required>
+                            <button type="button" class="btn-toggle-pass" onclick="alternarPassword('rec-nueva-password', this)" title="Mostrar u ocultar contraseña">
+                                <i class="bi bi-eye"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primario w-100" id="btn-confirmar-codigo">Guardar nueva contraseña</button>
+                </form>
+
+                <div class="acceso-cambio">
+                    <button type="button" class="btn-enlace" onclick="mostrarTab('login')">
+                        <i class="bi bi-arrow-left me-1"></i>Volver a iniciar sesión
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cambio entre iniciar sesión y crear cuenta (la opción activa se oculta) -->
+            <div class="acceso-cambio" id="barra-tabs-acceso">
+                <button type="button" id="btn-tab-login" class="btn-enlace activo" onclick="mostrarTab('login')">
+                    <span class="text-muted fw-normal">¿Ya tienes cuenta?</span> Inicia sesión
+                </button>
+                <button type="button" id="btn-tab-registro" class="btn-enlace" onclick="mostrarTab('registro')">
+                    <span class="text-muted fw-normal">¿No tienes cuenta?</span> Crea una
+                </button>
+            </div>
         </div>
-    </div>
+    </main>
 </div>
 
 <!-- ==========================================================
@@ -306,7 +266,7 @@
             if (!res.ok) {
                 mostrarAlerta(data.detail || "Correo o contraseña incorrectos.", "danger");
                 btn.disabled = false;
-                btn.textContent = "Entrar al Sistema";
+                btn.textContent = "Entrar";
                 return;
             }
 
@@ -316,7 +276,7 @@
         } catch (err) {
             mostrarAlerta("Error de conexión con el servidor.", "danger");
             btn.disabled = false;
-            btn.textContent = "Entrar al Sistema";
+            btn.textContent = "Entrar";
         }
     });
 
@@ -358,7 +318,7 @@
             mostrarAlerta("Error de conexión con el servidor.", "danger");
         } finally {
             btn.disabled = false;
-            btn.textContent = "Registrar Cuenta";
+            btn.textContent = "Crear cuenta";
         }
     });
 
@@ -390,7 +350,7 @@
             mostrarAlerta("Error de conexión con el servidor.", "danger");
         } finally {
             btn.disabled = false;
-            btn.textContent = "Enviar Código al Correo";
+            btn.textContent = "Enviar código";
         }
     });
 
@@ -429,7 +389,7 @@
             mostrarAlerta("Error de conexión con el servidor.", "danger");
         } finally {
             btn.disabled = false;
-            btn.textContent = "Guardar Nueva Contraseña";
+            btn.textContent = "Guardar nueva contraseña";
         }
     });
 </script>

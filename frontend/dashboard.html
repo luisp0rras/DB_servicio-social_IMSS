@@ -10,294 +10,6 @@
     <link rel="stylesheet" href="/app/vendor/bootstrap-icons.min.css">
     <!-- Hoja de estilos minimalista institucional -->
     <link rel="stylesheet" href="/app/css/styles.css">
-    <style>
-        /* ==========================================================
-           ESTILOS DE BARRA SUPERIOR Y CAMPANITA DE NOTIFICACIONES
-           ========================================================== */
-        /* .sigem-topbar se gestiona desde /app/css/styles.css */
-
-        .notif-bell-wrapper {
-            position: relative;
-            display: inline-block;
-            margin-left: auto;
-        }
-
-        .btn-campana-sigem {
-            position: relative;
-            width: 40px;
-            height: 40px;
-            border-radius: 10px;
-            border: 1px solid var(--borde-fino, #E2E8F0);
-            background-color: #FFFFFF;
-            color: var(--verde-imss, #13322B);
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1.15rem;
-            cursor: pointer;
-            transition: all 0.18s ease;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
-        }
-
-        .btn-campana-sigem:hover,
-        .notif-bell-wrapper.abierto .btn-campana-sigem {
-            background-color: #F8FAFC;
-            border-color: var(--dorado-sutil, #A68250);
-            color: var(--verde-imss, #13322B);
-            transform: translateY(-1px);
-        }
-
-        .badge-campana-contador {
-            position: absolute;
-            top: -5px;
-            right: -5px;
-            min-width: 19px;
-            height: 19px;
-            padding: 0 5px;
-            border-radius: 999px;
-            background-color: #DC2626;
-            color: #FFFFFF;
-            font-size: 0.68rem;
-            font-weight: 700;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            border: 2px solid #FFFFFF;
-            box-shadow: 0 2px 4px rgba(220, 38, 38, 0.28);
-        }
-
-        /* Panel desplegable flotante estilo Mercado Libre adaptado a SIGEM */
-        .notif-dropdown-panel {
-            position: absolute;
-            top: calc(100% + 10px);
-            right: 0;
-            width: 390px;
-            max-width: calc(100vw - 24px);
-            background-color: #FFFFFF;
-            border: 1px solid var(--borde-fino, #E2E8F0);
-            border-radius: 14px;
-            box-shadow: 0 18px 38px -8px rgba(15, 23, 42, 0.18), 0 6px 14px -4px rgba(15, 23, 42, 0.08);
-            z-index: 1060;
-            opacity: 0;
-            visibility: hidden;
-            transform: translateY(-6px);
-            transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
-        }
-
-        /* Puente invisible superior para que no se cierre al mover el cursor de la campana al panel */
-        .notif-dropdown-panel::before {
-            content: "";
-            position: absolute;
-            top: -12px;
-            left: 0;
-            right: 0;
-            height: 12px;
-        }
-
-        /* Triángulo indicador apuntando a la campanita */
-        .notif-dropdown-panel::after {
-            content: "";
-            position: absolute;
-            top: -6px;
-            right: 14px;
-            width: 12px;
-            height: 12px;
-            background-color: #FFFFFF;
-            border-left: 1px solid var(--borde-fino, #E2E8F0);
-            border-top: 1px solid var(--borde-fino, #E2E8F0);
-            transform: rotate(45deg);
-        }
-
-        .notif-bell-wrapper:hover .notif-dropdown-panel,
-        .notif-bell-wrapper.abierto .notif-dropdown-panel {
-            opacity: 1;
-            visibility: visible;
-            transform: translateY(0);
-        }
-
-        .notif-panel-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            padding: 14px 16px 10px 16px;
-        }
-
-        .notif-tabs-bar {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            border-bottom: 1px solid var(--borde-fino, #E2E8F0);
-            padding: 0 8px;
-        }
-
-        .notif-tab-btn {
-            position: relative;
-            background: transparent;
-            border: none;
-            padding: 8px 4px 10px 4px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 4px;
-            font-size: 0.76rem;
-            font-weight: 600;
-            color: #64748B;
-            cursor: pointer;
-            transition: color 0.15s ease;
-        }
-
-        .notif-tab-btn:hover {
-            color: var(--verde-imss, #13322B);
-        }
-
-        .notif-tab-btn.activa {
-            color: var(--verde-imss, #13322B);
-        }
-
-        .notif-tab-btn.activa::after {
-            content: "";
-            position: absolute;
-            bottom: 0;
-            left: 14%;
-            right: 14%;
-            height: 2.5px;
-            background-color: var(--dorado-sutil, #A68250);
-            border-radius: 2px 2px 0 0;
-        }
-
-        .notif-tab-icon-wrap {
-            position: relative;
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            background-color: #F1F5F9;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.95rem;
-            transition: background-color 0.15s ease, color 0.15s ease;
-        }
-
-        .notif-tab-btn.activa .notif-tab-icon-wrap {
-            background-color: rgba(19, 50, 43, 0.1);
-            color: var(--verde-imss, #13322B);
-        }
-
-        .notif-tab-dot {
-            position: absolute;
-            top: 0;
-            right: 0;
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background-color: #DC2626;
-            border: 1.5px solid #FFFFFF;
-        }
-
-        .notif-lista-scroll {
-            max-height: 340px;
-            overflow-y: auto;
-        }
-
-        .notif-item-card {
-            display: flex;
-            align-items: flex-start;
-            gap: 11px;
-            padding: 12px 16px;
-            border-bottom: 1px solid #F1F5F9;
-            cursor: pointer;
-            transition: background-color 0.15s ease;
-            position: relative;
-        }
-
-        .notif-item-card:hover {
-            background-color: #F8FAFC;
-        }
-
-        .notif-item-card.no-leida {
-            background-color: #FBFDFC;
-        }
-
-        .notif-item-avatar {
-            width: 38px;
-            height: 38px;
-            border-radius: 50%;
-            flex-shrink: 0;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 1rem;
-        }
-
-        .notif-avatar-danger {
-            background-color: #FEE2E2;
-            color: #B91C1C;
-        }
-
-        .notif-avatar-warning {
-            background-color: #FEF3C7;
-            color: #B45309;
-        }
-
-        .notif-item-body {
-            flex-grow: 1;
-            min-width: 0;
-        }
-
-        .notif-item-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: baseline;
-            gap: 6px;
-            margin-bottom: 2px;
-        }
-
-        .notif-item-title {
-            font-size: 0.83rem;
-            font-weight: 700;
-            color: #1E293B;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-        }
-
-        .notif-item-time {
-            font-size: 0.71rem;
-            font-weight: 600;
-            white-space: nowrap;
-            flex-shrink: 0;
-        }
-
-        .notif-item-desc {
-            font-size: 0.78rem;
-            color: #475569;
-            line-height: 1.32;
-            margin-bottom: 3px;
-        }
-
-        .notif-item-meta {
-            font-size: 0.72rem;
-            color: #64748B;
-        }
-
-        .notif-unread-indicator {
-            width: 7px;
-            height: 7px;
-            border-radius: 50%;
-            background-color: var(--dorado-sutil, #A68250);
-            flex-shrink: 0;
-            margin-top: 6px;
-        }
-
-        .notif-panel-footer {
-            padding: 10px 16px;
-            border-top: 1px solid var(--borde-fino, #E2E8F0);
-            background-color: #F8FAFC;
-            border-radius: 0 0 14px 14px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-    </style>
 </head>
 <body>
     <!-- Fondo semitransparente al abrir menú en pantallas pequeñas -->
@@ -309,11 +21,11 @@
         <div class="sidebar-header">
             <div class="sidebar-brand" onclick="irAlInicio()" title="Ir al Panel de Control y Alertas">
                 <div class="logo-insignia">
-                    <i class="bi bi-hospital" style="font-size: 1.2rem; color: #FFFFFF;"></i>
+                    <i class="bi bi-hospital"></i>
                 </div>
                 <div class="text-truncate">
                     <div class="sidebar-brand-title text-truncate">SIGEM</div>
-                    <small class="sidebar-brand-sub text-truncate">Gestión de Equipo Médico</small>
+                    <small class="sidebar-brand-sub text-truncate">Biomédica IMSS</small>
                 </div>
             </div>
             <button type="button" class="btn-toggle-sidebar" onclick="alternarMenuLateral()" title="Ocultar menú lateral">
@@ -323,13 +35,13 @@
         <nav class="nav-menu">
             <div class="nav-section-label">Principal</div>
             <button class="nav-item-btn activo" onclick="cambiarVista('vista-inicio', this)">
-                <i class="bi bi-grid-1x2"></i> Panel de Control
+                <i class="bi bi-grid-1x2"></i> Panel de control
             </button>
             <button class="nav-item-btn" onclick="cambiarVista('vista-inventarios', this)">
                 <i class="bi bi-clipboard2-check"></i> Inventarios
             </button>
             <button class="nav-item-btn" onclick="cambiarVista('vista-equipos', this)">
-                <i class="bi bi-cpu"></i> Equipos Médicos
+                <i class="bi bi-cpu"></i> Equipos médicos
             </button>
             <div class="nav-section-label mt-3">Operación</div>
             <button class="nav-item-btn" onclick="cambiarVista('vista-mantenimientos', this)">
@@ -341,9 +53,9 @@
             <button class="nav-item-btn" onclick="cambiarVista('vista-documentos', this)">
                 <i class="bi bi-folder2-open"></i> Documentos
             </button>
-            <div class="nav-section-label mt-3">Cuenta y Acceso</div>
+            <div class="nav-section-label mt-3">Cuenta</div>
             <button class="nav-item-btn" onclick="cambiarVista('vista-perfil', this)">
-                <i class="bi bi-person-circle"></i> Mi Perfil
+                <i class="bi bi-person-circle"></i> Mi perfil
             </button>
             <button class="nav-item-btn solo-admin d-none" onclick="cambiarVista('vista-usuarios', this)">
                 <i class="bi bi-people"></i> Usuarios
@@ -359,7 +71,7 @@
                 </div>
             </div>
             <button onclick="cerrarSesion()" class="btn-cerrar-sesion-sidebar">
-                <i class="bi bi-box-arrow-left me-1"></i> Cerrar Sesión
+                <i class="bi bi-box-arrow-left me-1"></i> Cerrar sesión
             </button>
         </div>
     </aside>
@@ -455,29 +167,29 @@
              ====================================================== -->
         <section id="vista-inicio" class="vista-panel">
             <!-- Encabezado + Barra de Accesos Rápidos (estilo Libre + Limble) -->
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
+            <div class="page-header">
                 <div>
-                    <h4 class="fw-bold mb-1" style="color: var(--verde-imss);">Panel de Control</h4>
-                    <div class="d-flex flex-wrap align-items-center gap-2 text-muted small">
+                    <h1 class="page-title">Panel de control</h1>
+                    <div class="page-subtitle d-flex flex-wrap align-items-center gap-2">
                         <span id="fecha-hoy-dashboard">Cargando fecha...</span>
-                        <span>•</span>
-                        <span id="estado-monitoreo-auto" class="badge-soft-neutral" title="Correo único a los 7 días previos y al vencer">
-                            <i class="bi bi-envelope-check"></i> Correo único (7d y vencimiento)
+                        <span class="text-muted">·</span>
+                        <span id="estado-monitoreo-auto" title="Se envía un solo correo 7 días antes y otro al vencer">
+                            Avisos por correo: 7 días antes y al vencer
                         </span>
                     </div>
                 </div>
                 <div class="quick-actions-bar">
                     <button type="button" class="btn-quick-action primario solo-admin d-none" onclick="accesoRapidoNuevoEquipo()">
-                        <i class="bi bi-plus-lg"></i> Nuevo Equipo
+                        <i class="bi bi-plus-lg"></i> Nuevo equipo
                     </button>
                     <button type="button" class="btn-quick-action solo-admin d-none" onclick="accesoRapidoNuevoInventario()">
-                        <i class="bi bi-clipboard2-plus"></i> Nuevo Inventario
+                        <i class="bi bi-clipboard2-plus"></i> Nuevo inventario
                     </button>
                     <button type="button" class="btn-quick-action solo-admin d-none" onclick="accesoRapidoNuevoMantenimiento()">
                         <i class="bi bi-wrench-adjustable"></i> Mantenimiento
                     </button>
                     <button type="button" class="btn-quick-action" onclick="window.location.href='/exportar/equipos-excel'">
-                        <i class="bi bi-file-earmark-excel text-success"></i> Exportar Excel
+                        <i class="bi bi-download"></i> Exportar a Excel
                     </button>
                     <button type="button" id="btn-refrescar-panel" class="btn-quick-action" onclick="refrescarPanelCompleto()" title="Actualizar indicadores y alertas">
                         <i id="icono-refrescar-panel" class="bi bi-arrow-clockwise"></i>
@@ -493,7 +205,7 @@
                 <div class="col-6 col-md-4 col-xl-2">
                     <div class="kpi-card-cmms acento-verde" onclick="irAEquiposConFiltro({})" title="Ver catálogo completo de equipos">
                         <div class="kpi-card-top">
-                            <span class="kpi-card-label">Equipos Registrados</span>
+                            <span class="kpi-card-label">Equipos registrados</span>
                             <span class="kpi-icon-badge kpi-icon-verde"><i class="bi bi-cpu"></i></span>
                         </div>
                         <div class="kpi-card-value-row">
@@ -529,7 +241,7 @@
                 <div class="col-6 col-md-4 col-xl-2">
                     <div class="kpi-card-cmms acento-peligro" onclick="irAEquiposConFiltro({ estatus: 'atencion' })" title="Ver equipos fuera de servicio/inactivos y sin información de estatus">
                         <div class="kpi-card-top">
-                            <span class="kpi-card-label">Fuera de Servicio</span>
+                            <span class="kpi-card-label">Fuera de servicio</span>
                             <span class="kpi-icon-badge kpi-icon-peligro"><i class="bi bi-exclamation-octagon"></i></span>
                         </div>
                         <div class="kpi-card-value-row flex-wrap gap-2" style="align-items: center;">
@@ -549,7 +261,7 @@
                 <div class="col-6 col-md-4 col-xl-2">
                     <div class="kpi-card-cmms acento-dorado" onclick="irADetalleAlertas('tab-detalle-gar')" title="Ver detalle de garantías">
                         <div class="kpi-card-top">
-                            <span class="kpi-card-label">Garantías (30d)</span>
+                            <span class="kpi-card-label">Garantías por vencer</span>
                             <span class="kpi-icon-badge kpi-icon-dorado"><i class="bi bi-shield-exclamation"></i></span>
                         </div>
                         <div class="kpi-card-value-row">
@@ -563,7 +275,7 @@
                 <div class="col-6 col-md-4 col-xl-2">
                     <div class="kpi-card-cmms acento-peligro" onclick="irADetalleAlertas('tab-detalle-mant')" title="Ver detalle de mantenimientos">
                         <div class="kpi-card-top">
-                            <span class="kpi-card-label">Mantenimientos</span>
+                            <span class="kpi-card-label">Mantenimientos próximos</span>
                             <span class="kpi-icon-badge kpi-icon-peligro"><i class="bi bi-calendar-event"></i></span>
                         </div>
                         <div class="kpi-card-value-row">
@@ -577,7 +289,7 @@
                 <div class="col-6 col-md-4 col-xl-2">
                     <div class="kpi-card-cmms acento-verde" onclick="cambiarVista('vista-inventarios', document.querySelectorAll('.nav-item-btn')[1])" title="Ir al módulo de Inventarios">
                         <div class="kpi-card-top">
-                            <span class="kpi-card-label">Unidades Médicas</span>
+                            <span class="kpi-card-label">Unidades médicas</span>
                             <span class="kpi-icon-badge kpi-icon-verde"><i class="bi bi-hospital"></i></span>
                         </div>
                         <div class="kpi-card-value-row">
@@ -595,8 +307,8 @@
                     <div class="card-clean h-100 mb-0">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                             <div>
-                                <h6 class="fw-bold mb-0"><i class="bi bi-hospital me-2" style="color: var(--verde-imss);"></i>Estado por Unidad Médica</h6>
-                                <small class="text-muted">Haz clic en cualquier hospital para abrir su catálogo filtrado</small>
+                                <h2 class="section-title">Estado por unidad médica</h2>
+                                <small class="section-subtitle">Selecciona una unidad para ver sus equipos</small>
                             </div>
                             <span class="badge-soft-neutral" id="badge-resumen-unidades">0 unidades</span>
                         </div>
@@ -611,8 +323,8 @@
                     <div class="card-clean h-100 mb-0">
                         <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                             <div>
-                                <h6 class="fw-bold mb-0"><i class="bi bi-bell-fill me-2" style="color: var(--dorado-sutil);"></i>Agenda de Alertas</h6>
-                                <small class="text-muted">Prioridad por vencimiento (30 días)</small>
+                                <h2 class="section-title">Agenda de alertas</h2>
+                                <small class="section-subtitle">Próximos 30 días, lo más urgente primero</small>
                             </div>
                             <div class="pill-filter-group" id="filtros-agenda-inicio">
                                 <button type="button" class="pill-filter-btn activo" onclick="seleccionarFiltroAgenda('todas', this)">Todas</button>
@@ -630,16 +342,16 @@
             <!-- Recuadro de Detalle Tabular Completo con Pestañas (Conserva tus 2 tablas de 6 columnas) -->
             <div class="card-clean" id="bloque-detalle-alertas">
                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-                    <h6 class="fw-bold mb-0"><i class="bi bi-table me-2" style="color: var(--verde-imss);"></i>Detalle Completo de Alertas (30 días)</h6>
-                    <ul class="nav nav-tabs border-0 small fw-semibold" role="tablist">
+                    <h2 class="section-title">Detalle de alertas (30 días)</h2>
+                    <ul class="nav nav-tabs border-0" role="tablist">
                         <li class="nav-item" role="presentation">
                             <button class="nav-link active py-1 px-3" id="tab-detalle-gar" data-bs-toggle="tab" data-bs-target="#panel-tab-garantias" type="button" role="tab">
-                                <i class="bi bi-shield-exclamation text-warning me-1"></i>Garantías
+                                Garantías
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
                             <button class="nav-link py-1 px-3" id="tab-detalle-mant" data-bs-toggle="tab" data-bs-target="#panel-tab-mantenimientos" type="button" role="tab">
-                                <i class="bi bi-wrench text-danger me-1"></i>Mantenimientos
+                                Mantenimientos
                             </button>
                         </li>
                     </ul>
@@ -693,10 +405,10 @@
         <section id="vista-inventarios" class="vista-panel d-none">
             <!-- Subvista A: Listado general de inventarios (se oculta al abrir un inventario) -->
             <div id="vista-inventarios-listado">
-                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+                <div class="page-header">
                     <div>
-                        <h4 class="fw-bold mb-1" style="color: var(--verde-imss);">Levantamiento e Historial de Inventarios</h4>
-                        <p class="text-muted small mb-0">Consulta todos los inventarios hospitalarios, descarga su reporte en Excel o inicia un nuevo censo</p>
+                        <h1 class="page-title">Inventarios</h1>
+                    <p class="page-subtitle">Levantamientos por unidad médica. Consulta su avance, expórtalos a Excel o inicia un nuevo censo.</p>
                     </div>
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <div class="pill-filter-group" id="toggle-vista-inventarios" title="Cambiar modo de visualización">
@@ -708,10 +420,10 @@
                             </button>
                         </div>
                         <button type="button" class="btn btn-secundario btn-sm" onclick="abrirModalGestionHospitales()" title="Ver, agregar, editar o eliminar unidades médicas">
-                            <i class="bi bi-hospital me-1" style="color: var(--verde-imss);"></i> Hospitales
+                            <i class="bi bi-hospital me-1"></i> Hospitales
                         </button>
                         <button class="btn btn-primario btn-sm solo-admin d-none" onclick="toggleNuevoInventario()">
-                            <i class="bi bi-plus-lg me-1"></i> Iniciar Nuevo Inventario
+                            <i class="bi bi-plus-lg me-1"></i> Nuevo inventario
                         </button>
                     </div>
                 </div>
@@ -723,7 +435,7 @@
 
                 <!-- Vista en Tabla (alternable) -->
                 <div id="contenedor-tabla-inventarios" class="card-clean d-none">
-                    <h6 class="fw-bold mb-3">Inventarios Registrados en Unidades Médicas</h6>
+                    <h2 class="section-title mb-3">Inventarios registrados</h2>
                     <div class="table-responsive">
                         <table class="table-clean">
                             <thead>
@@ -742,37 +454,37 @@
                 <div class="inv-captura-header">
                     <div class="d-flex flex-wrap align-items-center gap-2">
                         <button type="button" class="btn btn-secundario btn-sm" onclick="cerrarPanelCaptura()">
-                            <i class="bi bi-arrow-left me-1"></i> Volver a Inventarios
+                            <i class="bi bi-arrow-left me-1"></i> Inventarios
                         </button>
-                        <span class="badge-soft-warning" id="badge-estado-inv-activo">EN PROCESO</span>
-                        <h5 class="fw-bold mb-0" style="color: var(--verde-imss);" id="titulo-inventario-activo">Inventario #</h5>
-                        <span class="badge-soft-neutral" id="badge-conteo-eq-inv-activo">0 equipo(s)</span>
+                        <span class="badge-soft-warning" id="badge-estado-inv-activo">En proceso</span>
+                        <h1 class="page-title mb-0" id="titulo-inventario-activo">Inventario #</h1>
+                        <span class="badge-soft-neutral" id="badge-conteo-eq-inv-activo">0 equipos</span>
                     </div>
                     <div class="d-flex flex-wrap gap-2">
                         <button class="btn btn-secundario btn-sm" onclick="descargarExcelInventario(idInventarioActivo)">
-                            <i class="bi bi-file-earmark-excel text-success me-1"></i> Exportar (.xlsx)
+                            <i class="bi bi-download me-1"></i> Exportar a Excel
                         </button>
                         <button id="btn-finalizar-inv" class="btn btn-primario btn-sm solo-admin d-none" onclick="finalizarInventarioActual()">
-                            <i class="bi bi-check2-circle me-1"></i> Finalizar Inventario
+                            <i class="bi bi-check2 me-1"></i> Finalizar inventario
                         </button>
                         <button id="btn-cancelar-inv" class="btn btn-secundario btn-sm text-danger solo-admin d-none" onclick="cancelarInventarioActual()" title="Cancelar y eliminar este levantamiento de inventario">
-                            <i class="bi bi-x-circle me-1"></i> Cancelar Inventario
+                            Cancelar inventario
                         </button>
                     </div>
                 </div>
 
                 <!-- Recuadro de Captura Manual / CSV (Visible cuando el inventario está EN_PROCESO y es ADMIN) -->
-                <div id="card-captura-formularios" class="card-clean" style="border-left: 4px solid var(--dorado-sutil);">
+                <div id="card-captura-formularios" class="card-clean">
                     <ul class="nav nav-tabs mb-3 small fw-semibold" id="tabs-captura-equipos">
-                        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-eq-manual">Registro Manual</button></li>
-                        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-eq-csv">Importación Masiva desde Excel / CSV</button></li>
+                        <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tab-eq-manual">Registro manual</button></li>
+                        <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-eq-csv">Importación masiva (Excel / CSV)</button></li>
                     </ul>
                     <div class="tab-content" id="contenido-captura-equipos">
                         <!-- Pestaña 4A: Captura Manual -->
                         <div class="tab-pane fade show active" id="tab-eq-manual">
                             <form id="form-agregar-equipo" class="row g-2">
                                 <div class="col-md-4">
-                                    <label class="form-label small text-muted">Nombre del Equipo *</label>
+                                    <label class="form-label small text-muted">Nombre del equipo *</label>
                                     <input type="text" class="form-control form-control-sm" id="eq-nombre" required>
                                 </div>
                                 <div class="col-md-4">
@@ -792,11 +504,11 @@
                                     <input type="text" class="form-control form-control-sm" id="eq-modelo">
                                 </div>
                                 <div class="col-md-2">
-                                    <label class="form-label small text-muted">Año Adquisición</label>
+                                    <label class="form-label small text-muted">Año adquisición</label>
                                     <input type="number" class="form-control form-control-sm" id="eq-anio-adquisicion" min="1950" max="2100" placeholder="Ej. 2025">
                                 </div>
                                 <div class="col-md-2">
-                                    <label class="form-label small text-muted">Número de Serie (SN)</label>
+                                    <label class="form-label small text-muted">Número de serie (SN)</label>
                                     <input type="text" class="form-control form-control-sm" id="eq-sn" placeholder="Opcional">
                                 </div>
                                 <div class="col-md-2">
@@ -810,18 +522,18 @@
                                     </select>
                                 </div>
                                 <div class="col-md-3">
-                                    <label class="form-label small text-muted">¿Tiene Garantía?</label>
+                                    <label class="form-label small text-muted">¿Tiene garantía?</label>
                                     <select class="form-select form-select-sm" id="eq-garantia" onchange="toggleFechaGarantia()">
                                         <option value="false">No</option>
                                         <option value="true">Sí</option>
                                     </select>
                                 </div>
                                 <div class="col-md-3">
-                                    <label class="form-label small text-muted">Expiración Garantía</label>
+                                    <label class="form-label small text-muted">Expiración garantía</label>
                                     <input type="date" class="form-control form-control-sm" id="eq-fecha-garantia" disabled>
                                 </div>
                                 <div class="col-md-3">
-                                    <label class="form-label small text-muted">Estatus Funcional</label>
+                                    <label class="form-label small text-muted">Estatus funcional</label>
                                     <select class="form-select form-select-sm" id="eq-estatus">
                                         <option value="true">Funcional</option>
                                         <option value="false">Fuera de servicio/Inactivo</option>
@@ -843,14 +555,14 @@
                                 <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                                     <div>
                                         <div class="fw-semibold small" style="color: var(--verde-imss);">
-                                            <i class="bi bi-info-circle me-1"></i> Instrucciones para preparar tu Excel / CSV
+                                            <i class="bi bi-info-circle me-1"></i> Cómo preparar tu archivo Excel / CSV
                                         </div>
                                         <p class="text-muted small mb-2">
                                             Si ya tienes un inventario en Excel, asegúrate de que la <strong>primera fila (encabezados)</strong> tenga exactamente estos nombres de columna y guárdalo como <strong>CSV UTF-8 (delimitado por comas) (*.csv)</strong>:
                                         </p>
                                     </div>
                                     <button type="button" class="btn btn-secundario btn-sm" onclick="descargarPlantillaCSV()">
-                                        <i class="bi bi-download me-1"></i> Descargar Plantilla CSV de Ejemplo
+                                        <i class="bi bi-download me-1"></i> Descargar plantilla CSV
                                     </button>
                                 </div>
                                 <div class="mb-2 d-flex flex-wrap gap-1">
@@ -925,36 +637,36 @@
              VISTA 3: EQUIPOS MÉDICOS (ALTA INDIVIDUAL, TRANSFERENCIA, EDICIÓN Y BAJA)
              ====================================================== -->
         <section id="vista-equipos" class="vista-panel d-none">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div class="page-header">
                 <div>
-                    <h4 class="fw-bold mb-1">Catálogo Maestro y Reportes Filtrados</h4>
-                    <p class="text-muted small mb-0">Filtra activos, registra nuevas adquisiciones individuales, realiza transferencias entre hospitales o exporta a Excel</p>
+                    <h1 class="page-title">Equipos médicos</h1>
+                    <p class="page-subtitle">Catálogo maestro. Filtra, abre el expediente de cada equipo o exporta la selección a Excel.</p>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     <span id="contador-equipos-filtrados" class="badge-soft-neutral">0 equipos</span>
                     <button class="btn btn-primario btn-sm solo-admin d-none" onclick="abrirModalNuevoEquipoIndividual()">
-                        <i class="bi bi-plus-lg me-1"></i> Nuevo Equipo
+                        <i class="bi bi-plus-lg me-1"></i> Nuevo equipo
                     </button>
                     <button class="btn btn-secundario btn-sm" onclick="exportarEquiposFiltradosExcel()">
-                        <i class="bi bi-file-earmark-excel text-success me-1"></i> Exportar Selección (.xlsx)
+                        <i class="bi bi-download me-1"></i> Exportar a Excel
                     </button>
                 </div>
             </div>
             <div class="card-clean">
                 <div class="row g-2 align-items-end">
                     <div class="col-md-3">
-                        <label class="form-label small text-muted">Buscar (Nombre, NNI o SN)</label>
+                        <label class="form-label small text-muted">Buscar por nombre, NNI o SN</label>
                         <input type="text" class="form-control form-control-sm" id="filtro-eq-texto" 
                                placeholder="Escribe para filtrar en vivo..." oninput="cargarEquiposFiltrados()">
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label small text-muted">Inventario (Hospital y Fecha)</label>
+                        <label class="form-label small text-muted">Inventario</label>
                         <select class="form-select form-select-sm" id="filtro-eq-inventario" onchange="cargarEquiposFiltrados()">
                             <option value="">Cualquier inventario</option>
                         </select>
                     </div>
                     <div class="col-md-3">
-                        <label class="form-label small text-muted">Hospital Actual</label>
+                        <label class="form-label small text-muted">Hospital</label>
                         <select class="form-select form-select-sm" id="filtro-eq-hospital" onchange="cargarEquiposFiltrados()">
                             <option value="">Todos los hospitales</option>
                         </select>
@@ -976,7 +688,7 @@
                                placeholder="Ej. Philips, GE..." oninput="cargarEquiposFiltrados()">
                     </div>
                     <div class="col-md-2">
-                        <label class="form-label small text-muted">Año de Adquisición</label>
+                        <label class="form-label small text-muted">Año de adquisición</label>
                         <input type="text" class="form-control form-control-sm" id="filtro-eq-anio" list="datalist-anios-adq"
                                placeholder="Ej. 2016" oninput="cargarEquiposFiltrados()" autocomplete="off">
                         <datalist id="datalist-anios-adq"></datalist>
@@ -1001,7 +713,7 @@
                     </div>
                     <div class="col-md-2">
                         <button class="btn btn-secundario btn-sm w-100" onclick="limpiarFiltrosEquipos()">
-                            <i class="bi bi-eraser me-1"></i> Limpiar Filtros
+                            Limpiar filtros
                         </button>
                     </div>
                 </div>
@@ -1015,11 +727,11 @@
                                 <th>Hospital / Proveedor</th>
                                 <th>Área / Subárea</th>
                                 <th>Marca / Modelo</th>
-                                <th>Año de Adquisición</th>
+                                <th>Año</th>
                                 <th>NNI / SN</th>
                                 <th>Garantía</th>
                                 <th>Estatus</th>
-                                <th>Acciones / Trazabilidad</th>
+                                <th>Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tabla-catalogo-equipos">
@@ -1033,13 +745,13 @@
              VISTA 4: MANTENIMIENTOS (ALTA, EDICIÓN Y BAJA)
              ====================================================== -->
         <section id="vista-mantenimientos" class="vista-panel d-none">
-            <div class="d-flex justify-content-between align-items-center mb-4">
+            <div class="page-header">
                 <div>
-                    <h4 class="fw-bold mb-1">Control de Mantenimientos</h4>
-                    <p class="text-muted small mb-0">Historial y programación de mantenimientos preventivos y correctivos</p>
+                    <h1 class="page-title">Mantenimientos</h1>
+                    <p class="page-subtitle">Historial y programación de mantenimientos preventivos y correctivos.</p>
                 </div>
                 <button class="btn btn-primario solo-admin d-none" onclick="toggleFormMantenimiento()">
-                    <i class="bi bi-plus-lg me-1"></i> Registrar Mantenimiento
+                    <i class="bi bi-plus-lg me-1"></i> Registrar mantenimiento
                 </button>
             </div>
             <!-- El formulario de Nuevo Mantenimiento ahora se abre en el Modal #modalCrearMantenimiento -->
@@ -1069,10 +781,10 @@
              VISTA 5: PROVEEDORES (TARJETAS / LISTA + ALTA, EDICIÓN Y BAJA)
              ====================================================== -->
         <section id="vista-proveedores" class="vista-panel d-none">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div class="page-header">
                 <div>
-                    <h4 class="fw-bold mb-1" style="color: var(--verde-imss);">Directorio de Proveedores</h4>
-                    <p class="text-muted small mb-0">Gestión de empresas y contactos externos de soporte biomédico</p>
+                    <h1 class="page-title">Proveedores</h1>
+                    <p class="page-subtitle">Empresas y contactos de soporte biomédico.</p>
                 </div>
                 <div class="d-flex flex-wrap align-items-center gap-2">
                     <div class="pill-filter-group" id="toggle-vista-proveedores" title="Cambiar modo de visualización">
@@ -1084,7 +796,7 @@
                         </button>
                     </div>
                     <button class="btn btn-primario btn-sm solo-admin d-none" onclick="toggleFormProveedor()">
-                        <i class="bi bi-plus-lg me-1"></i> Agregar Proveedor
+                        <i class="bi bi-plus-lg me-1"></i> Agregar proveedor
                     </button>
                 </div>
             </div>
@@ -1116,13 +828,13 @@
              VISTA 6: REPOSITORIO DOCUMENTAL (EDICIÓN, REEMPLAZO Y BAJA)
              ====================================================== -->
         <section id="vista-documentos" class="vista-panel d-none">
-            <div class="d-flex justify-content-between align-items-center mb-4">
+            <div class="page-header">
                 <div>
-                    <h4 class="fw-bold mb-1">Repositorio Documental</h4>
-                    <p class="text-muted small mb-0">Minutas, manuales y reportes de supervisión hospitalaria</p>
+                    <h1 class="page-title">Documentos</h1>
+                    <p class="page-subtitle">Manuales, reportes y actas vinculados a equipos, mantenimientos e inventarios.</p>
                 </div>
                 <button class="btn btn-primario solo-admin d-none" onclick="toggleFormDocumento()">
-                    <i class="bi bi-upload me-1"></i> Subir Documento
+                    <i class="bi bi-upload me-1"></i> Subir documento
                 </button>
             </div>
             <!-- El formulario de Subir Documento ahora se abre en el Modal #modalSubirDocumento -->
@@ -1148,21 +860,23 @@
              VISTA 7: MI PERFIL (SOLO INFORMACIÓN PERSONAL)
              ====================================================== -->
         <section id="vista-perfil" class="vista-panel d-none">
-            <div class="mb-4">
-                <h4 class="fw-bold mb-1">Mi Perfil y Seguridad</h4>
-                <p class="text-muted small mb-0">Administra tu información personal, foto de perfil y contraseña</p>
+            <div class="page-header">
+                <div>
+                <h1 class="page-title">Mi perfil</h1>
+                    <p class="page-subtitle">Tu información personal, foto y contraseña.</p>
+                </div>
             </div>
             <div id="alerta-perfil" class="alert d-none small py-2"></div>
             <div class="row g-4">
                 <div class="col-md-6">
                     <div class="card-clean h-100">
-                        <h6 class="fw-bold mb-3">Información de Usuario</h6>
+                        <h2 class="section-title mb-3">Información de usuario</h2>
                         
                         <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
                             <img id="perfil-preview-avatar" src="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64'%3E%3Crect width='100%25' height='100%25' rx='32' fill='%231F5143'/%3E%3Ctext x='50%25' y='54%25' font-family='system-ui,sans-serif' font-size='24' font-weight='700' fill='%23FFFFFF' text-anchor='middle' dominant-baseline='middle'%3EU%3C/text%3E%3C/svg%3E" 
                                  class="rounded-circle border" width="68" height="68" style="object-fit: cover;">
                             <div class="flex-grow-1">
-                                <label class="form-label small fw-medium mb-1">Foto de Perfil</label>
+                                <label class="form-label small fw-medium mb-1">Foto de perfil</label>
                                 <div class="d-flex gap-2">
                                     <input type="file" class="form-control form-control-sm" id="input-archivo-foto" accept="image/*">
                                     <button type="button" class="btn btn-secundario btn-sm" onclick="subirFotoDesdeExplorador()">Subir</button>
@@ -1180,16 +894,16 @@
                                 <input type="email" class="form-control bg-light" id="perfil-correo" disabled>
                             </div>
                             <div class="mb-4">
-                                <label class="form-label small fw-medium">Nombre de usuario (Username)</label>
+                                <label class="form-label small fw-medium">Nombre de usuario</label>
                                 <input type="text" class="form-control" id="perfil-username" placeholder="ej. luis_biomedica">
                             </div>
-                            <button type="submit" class="btn btn-primario">Guardar Nombre de Usuario</button>
+                            <button type="submit" class="btn btn-primario">Guardar nombre de usuario</button>
                         </form>
                     </div>
                 </div>
                 <div class="col-md-6">
                     <div class="card-clean h-100">
-                        <h6 class="fw-bold mb-3">Cambiar Contraseña</h6>
+                        <h2 class="section-title mb-3">Cambiar contraseña</h2>
                         <form id="form-cambiar-password">
                             <div class="mb-3">
                                 <label class="form-label small fw-medium">Contraseña actual</label>
@@ -1205,7 +919,7 @@
                                     <button type="button" class="btn-toggle-pass" onclick="alternarPassword('pass-nueva', this)"><i class="bi bi-eye"></i></button>
                                 </div>
                             </div>
-                            <button type="submit" class="btn btn-secundario">Actualizar Contraseña</button>
+                            <button type="submit" class="btn btn-secundario">Actualizar contraseña</button>
                         </form>
                     </div>
                 </div>
@@ -1215,10 +929,10 @@
              VISTA 8: GESTIÓN DE USUARIOS (EXCLUSIVA ADMINISTRADORES)
              ====================================================== -->
         <section id="vista-usuarios" class="vista-panel d-none">
-            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+            <div class="page-header">
                 <div>
-                    <h4 class="fw-bold mb-1">Administración de Usuarios y Permisos</h4>
-                    <p class="text-muted small mb-0">Gestiona niveles de acceso (Administrador / Empleado), bloquea cuentas inactivas o elimina registros</p>
+                    <h1 class="page-title">Usuarios y permisos</h1>
+                    <p class="page-subtitle">Niveles de acceso (administrador o empleado) y bloqueo de cuentas inactivas.</p>
                 </div>
                 <div class="col-md-4">
                     <input type="text" class="form-control form-control-sm" id="filtro-usuarios-input" 
@@ -1251,15 +965,15 @@
          ========================================================== -->
     <div class="modal fade" id="modalGestionHospitales" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--borde-fino);">
+            <div class="modal-content">
                 <div class="modal-header border-bottom" style="background-color: var(--bg-fondo);">
                     <h6 class="modal-title fw-bold">
-                        <i class="bi bi-hospital me-2" style="color: var(--verde-imss);"></i>Unidades Médicas y Hospitales Registrados
+                        <i class="bi bi-hospital me-2" style="color: var(--verde-imss);"></i>Unidades médicas registradas
                     </h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
                 <div class="modal-body">
-                    <!-- Barra superior: Buscador + Contador + Botón Agregar Hospital -->
+                    <!-- Barra superior: Buscador + Contador + Botón Agregar hospital -->
                     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
                         <div class="flex-grow-1" style="min-width: 220px;">
                             <input type="text" class="form-control form-control-sm" id="filtro-modal-hospitales"
@@ -1268,7 +982,7 @@
                         <div class="d-flex align-items-center gap-2">
                             <span id="contador-modal-hospitales" class="badge-soft-neutral">0 hospitales</span>
                             <button type="button" class="btn btn-primario btn-sm solo-admin d-none" onclick="mostrarFormAgregarHospitalModal()">
-                                <i class="bi bi-plus-lg me-1"></i> Agregar Hospital
+                                <i class="bi bi-plus-lg me-1"></i> Agregar hospital
                             </button>
                         </div>
                     </div>
@@ -1277,14 +991,14 @@
                     <div id="panel-form-hospital-modal" class="d-none mb-3 p-3 rounded" style="background-color: var(--bg-fondo); border: 1px solid var(--borde-fino); border-left: 4px solid var(--verde-imss);">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <span class="fw-bold small" style="color: var(--verde-imss);" id="titulo-form-hospital-modal">
-                                <i class="bi bi-plus-circle me-1"></i>Registrar Nuevo Hospital
+                                <i class="bi bi-plus-circle me-1"></i>Registrar hospital
                             </span>
                             <button type="button" class="btn-close" style="font-size: 0.7rem;" aria-label="Cerrar formulario" onclick="cerrarFormHospitalModal()"></button>
                         </div>
                         <form id="form-hospital-modal" class="row g-2 align-items-end">
                             <input type="hidden" id="hosp-modal-id">
                             <div class="col-md-5">
-                                <label class="form-label small fw-semibold mb-1">Nombre del Hospital *</label>
+                                <label class="form-label small fw-semibold mb-1">Nombre del hospital *</label>
                                 <input type="text" class="form-control form-control-sm" id="hosp-modal-nombre" placeholder="Ej. HGR 66, UMF 33..." required>
                             </div>
                             <div class="col-md-4">
@@ -1297,7 +1011,7 @@
                             </div>
                             <div class="col-12 d-flex justify-content-end gap-2 mt-2">
                                 <button type="button" class="btn btn-secundario btn-sm" onclick="cerrarFormHospitalModal()">Cancelar</button>
-                                <button type="submit" class="btn btn-primario btn-sm" id="btn-guardar-hospital-modal">Guardar Hospital</button>
+                                <button type="submit" class="btn btn-primario btn-sm" id="btn-guardar-hospital-modal">Guardar hospital</button>
                             </div>
                         </form>
                     </div>
@@ -1332,10 +1046,10 @@
          ========================================================== -->
     <div class="modal fade" id="modalCrearInventario" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--borde-fino);">
+            <div class="modal-content">
                 <div class="modal-header border-bottom" style="background-color: var(--bg-fondo);">
                     <h6 class="modal-title fw-bold">
-                        <i class="bi bi-clipboard2-plus me-2" style="color: var(--verde-imss);"></i>Nuevo Levantamiento de Inventario
+                        <i class="bi bi-clipboard2-plus me-2" style="color: var(--verde-imss);"></i>Nuevo levantamiento de inventario
                     </h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
@@ -1353,7 +1067,7 @@
                                 </div>
                             </div>
                             <div class="col-md-5">
-                                <label class="form-label small fw-semibold">2. Seleccionar Hospital *</label>
+                                <label class="form-label small fw-semibold">2. Seleccionar hospital *</label>
                                 <div class="dropdown-buscador">
                                     <input type="text" class="form-control form-control-sm" id="buscador-hospital-input" 
                                            placeholder="Escribe o elige un hospital..." autocomplete="off">
@@ -1367,7 +1081,7 @@
                                 </button>
                             </div>
                             <div class="col-md-3">
-                                <label class="form-label small fw-semibold">3. Fecha del Inventario *</label>
+                                <label class="form-label small fw-semibold">3. Fecha del inventario *</label>
                                 <input type="date" class="form-control form-control-sm" id="inventario-fecha" required>
                             </div>
                             <div id="subpanel-nuevo-hospital" class="col-12 d-none">
@@ -1390,7 +1104,7 @@
                                 </div>
                             </div>
                             <div class="col-12">
-                                <label class="form-label small fw-semibold">4. Participantes Adicionales (Tú te agregas automáticamente como Administrador)</label>
+                                <label class="form-label small fw-semibold">4. Participantes adicionales (tú quedas incluido como administrador)</label>
                                 <div id="lista-checkbox-usuarios" class="row g-2 p-2 rounded" style="background-color: var(--bg-fondo); max-height: 150px; overflow-y: auto;"></div>
                             </div>
                         </div>
@@ -1411,10 +1125,10 @@
          ========================================================== -->
     <div class="modal fade" id="modalCrearMantenimiento" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--borde-fino);">
+            <div class="modal-content">
                 <div class="modal-header border-bottom" style="background-color: var(--bg-fondo);">
                     <h6 class="modal-title fw-bold">
-                        <i class="bi bi-wrench-adjustable me-2" style="color: var(--verde-imss);"></i>Nuevo Registro de Mantenimiento
+                        <i class="bi bi-wrench-adjustable me-2" style="color: var(--verde-imss);"></i>Nuevo mantenimiento
                     </h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
@@ -1434,21 +1148,21 @@
                             </div>
                             <!-- Paso 2: Seleccionar Hospital -->
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold">2. Unidad Médica / Hospital *</label>
+                                <label class="form-label small fw-semibold">2. Unidad médica / hospital *</label>
                                 <select class="form-select form-select-sm" id="mant-id-hospital" onchange="filtrarEquiposParaMantenimiento()" required>
                                     <option value="">Selecciona un hospital...</option>
                                 </select>
                             </div>
                             <!-- Paso 3: Buscador rápido por NNI, SN o Nombre -->
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold">3. Buscar Equipo (NNI, SN o Nombre)</label>
+                                <label class="form-label small fw-semibold">3. Buscar equipo (NNI, SN o nombre)</label>
                                 <input type="text" class="form-control form-control-sm" id="mant-buscar-equipo" 
                                        placeholder="Escribe NNI, SN o nombre..." oninput="filtrarEquiposParaMantenimiento()" autocomplete="off">
                             </div>
                             <!-- Paso 4: Selector de Equipo filtrado -->
                             <div class="col-12">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <label class="form-label small fw-semibold mb-0">4. Seleccionar Equipo Médico *</label>
+                                    <label class="form-label small fw-semibold mb-0">4. Seleccionar equipo médico *</label>
                                     <span id="mant-contador-equipos" class="badge-soft-neutral" style="font-size: 0.7rem;">Selecciona un hospital</span>
                                 </div>
                                 <select class="form-select form-select-sm" id="mant-id-equipo" onchange="actualizarPreviewEquipoMantenimiento()" required>
@@ -1484,11 +1198,11 @@
                             </div>
                             <!-- Datos de la intervención -->
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Proveedor Asignado</label>
+                                <label class="form-label small fw-semibold">Proveedor asignado</label>
                                 <select class="form-select form-select-sm" id="mant-id-proveedor"></select>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Tipo de Mantenimiento *</label>
+                                <label class="form-label small fw-semibold">Tipo de mantenimiento *</label>
                                 <select class="form-select form-select-sm" id="mant-tipo">
                                     <option value="PREVENTIVO">PREVENTIVO</option>
                                     <option value="CORRECTIVO">CORRECTIVO</option>
@@ -1496,11 +1210,11 @@
                                 </select>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Fecha de Realización *</label>
+                                <label class="form-label small fw-semibold">Fecha de realización *</label>
                                 <input type="date" class="form-control form-control-sm" id="mant-fecha" required>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Próxima Fecha Programada</label>
+                                <label class="form-label small fw-semibold">Próxima fecha programada</label>
                                 <input type="date" class="form-control form-control-sm" id="mant-prox-fecha">
                             </div>
                             <div class="col-12">
@@ -1511,7 +1225,7 @@
                     </div>
                     <div class="modal-footer border-top">
                         <button type="button" class="btn btn-secundario btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-primario btn-sm">Guardar Mantenimiento</button>
+                        <button type="submit" class="btn btn-primario btn-sm">Guardar mantenimiento</button>
                     </div>
                 </form>
             </div>
@@ -1523,10 +1237,10 @@
          ========================================================== -->
     <div class="modal fade" id="modalCrearProveedor" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--borde-fino);">
+            <div class="modal-content">
                 <div class="modal-header border-bottom" style="background-color: var(--bg-fondo);">
                     <h6 class="modal-title fw-bold">
-                        <i class="bi bi-building-add me-2" style="color: var(--verde-imss);"></i>Registrar Nuevo Proveedor
+                        <i class="bi bi-building-add me-2" style="color: var(--verde-imss);"></i>Registrar proveedor
                     </h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
@@ -1534,15 +1248,15 @@
                     <div class="modal-body">
                         <div class="row g-3">
                             <div class="col-12">
-                                <label class="form-label small fw-semibold">Nombre de la Empresa / Proveedor *</label>
+                                <label class="form-label small fw-semibold">Nombre de la empresa *</label>
                                 <input type="text" class="form-control form-control-sm" id="prov-nombre" required>
                             </div>
                             <div class="col-12">
-                                <label class="form-label small fw-semibold">Nombre del Contacto</label>
+                                <label class="form-label small fw-semibold">Nombre del contacto</label>
                                 <input type="text" class="form-control form-control-sm" id="prov-contacto">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Correo Electrónico</label>
+                                <label class="form-label small fw-semibold">Correo electrónico</label>
                                 <input type="email" class="form-control form-control-sm" id="prov-correo">
                             </div>
                             <div class="col-md-6">
@@ -1553,7 +1267,7 @@
                     </div>
                     <div class="modal-footer border-top">
                         <button type="button" class="btn btn-secundario btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-primario btn-sm">Guardar Proveedor</button>
+                        <button type="submit" class="btn btn-primario btn-sm">Guardar proveedor</button>
                     </div>
                 </form>
             </div>
@@ -1565,10 +1279,10 @@
          ========================================================== -->
     <div class="modal fade" id="modalSubirDocumento" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--borde-fino);">
+            <div class="modal-content">
                 <div class="modal-header border-bottom" style="background-color: var(--bg-fondo);">
                     <h6 class="modal-title fw-bold">
-                        <i class="bi bi-cloud-arrow-up me-2" style="color: var(--verde-imss);"></i>Subir Archivo al Servidor
+                        <i class="bi bi-cloud-arrow-up me-2" style="color: var(--verde-imss);"></i>Subir archivo
                     </h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
@@ -1576,7 +1290,7 @@
                     <div class="modal-body">
                         <div class="row g-3">
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Título del Documento *</label>
+                                <label class="form-label small fw-semibold">Título del documento *</label>
                                 <input type="text" class="form-control form-control-sm" id="doc-titulo" placeholder="ej. Minuta Supervisión HGR 66" required>
                             </div>
                             <div class="col-md-6">
@@ -1592,7 +1306,7 @@
                             <div id="doc-filtros-inventario" class="col-12">
                                 <div class="row g-2">
                                     <div class="col-md-4">
-                                        <label class="form-label small text-muted">Filtrar por Ciudad</label>
+                                        <label class="form-label small text-muted">Filtrar por ciudad</label>
                                         <div class="dropdown-buscador">
                                             <input type="text" class="form-control form-control-sm" id="doc-filtro-inv-ciudad"
                                                    placeholder="Escribe una ciudad..." autocomplete="off"
@@ -1602,13 +1316,13 @@
                                         </div>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label small text-muted">Filtrar por Hospital del Inventario</label>
+                                        <label class="form-label small text-muted">Filtrar por hospital del inventario</label>
                                         <select class="form-select form-select-sm" id="doc-filtro-inv-hospital" onchange="filtrarRegistrosDestinoDoc()">
                                             <option value="">Todos los hospitales</option>
                                         </select>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label small text-muted">Filtrar por Fecha de Realización</label>
+                                        <label class="form-label small text-muted">Filtrar por fecha de realización</label>
                                         <input type="date" class="form-control form-control-sm" id="doc-filtro-inv-fecha" onchange="filtrarRegistrosDestinoDoc()">
                                     </div>
                                 </div>
@@ -1618,17 +1332,17 @@
                             <div id="doc-filtros-mantenimiento" class="col-12 d-none">
                                 <div class="row g-2">
                                     <div class="col-md-4">
-                                        <label class="form-label small text-muted">Filtrar por Proveedor</label>
+                                        <label class="form-label small text-muted">Filtrar por proveedor</label>
                                         <select class="form-select form-select-sm" id="doc-filtro-mant-proveedor" onchange="filtrarRegistrosDestinoDoc()">
                                             <option value="">Todos los proveedores</option>
                                         </select>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label small text-muted">Fecha de Realización</label>
+                                        <label class="form-label small text-muted">Fecha de realización</label>
                                         <input type="date" class="form-control form-control-sm" id="doc-filtro-mant-fecha" onchange="filtrarRegistrosDestinoDoc()">
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label small text-muted">Buscar NNI, SN o Equipo</label>
+                                        <label class="form-label small text-muted">Buscar NNI, SN o equipo</label>
                                         <input type="text" class="form-control form-control-sm" id="doc-filtro-mant-equipo"
                                                placeholder="Ej. NNI, SN o nombre..." oninput="filtrarRegistrosDestinoDoc()" autocomplete="off">
                                     </div>
@@ -1639,7 +1353,7 @@
                             <div id="doc-filtros-equipo" class="col-12 d-none">
                                 <div class="row g-2">
                                     <div class="col-md-4">
-                                        <label class="form-label small text-muted">Filtrar por Ciudad</label>
+                                        <label class="form-label small text-muted">Filtrar por ciudad</label>
                                         <div class="dropdown-buscador">
                                             <input type="text" class="form-control form-control-sm" id="doc-filtro-eq-ciudad"
                                                    placeholder="Escribe una ciudad..." autocomplete="off"
@@ -1649,13 +1363,13 @@
                                         </div>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label small text-muted">Filtrar por Hospital</label>
+                                        <label class="form-label small text-muted">Filtrar por hospital</label>
                                         <select class="form-select form-select-sm" id="doc-filtro-eq-hospital" onchange="filtrarRegistrosDestinoDoc()">
                                             <option value="">Todos los hospitales</option>
                                         </select>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label small text-muted">Buscar NNI, SN o Nombre</label>
+                                        <label class="form-label small text-muted">Buscar NNI, SN o nombre</label>
                                         <input type="text" class="form-control form-control-sm" id="doc-filtro-eq-texto"
                                                placeholder="Escribe NNI, SN o nombre..." oninput="filtrarRegistrosDestinoDoc()" autocomplete="off">
                                     </div>
@@ -1665,7 +1379,7 @@
                             <!-- Selector de registro destino filtrado -->
                             <div class="col-12">
                                 <div class="d-flex justify-content-between align-items-center mb-1">
-                                    <label class="form-label small fw-semibold mb-0">Seleccionar Registro *</label>
+                                    <label class="form-label small fw-semibold mb-0">Seleccionar registro *</label>
                                     <span id="doc-contador-registros" class="badge-soft-neutral" style="font-size: 0.7rem;">0 coincidencia(s)</span>
                                 </div>
                                 <select class="form-select form-select-sm" id="doc-id-destino" onchange="actualizarPreviewDestinoDocumento()" required></select>
@@ -1677,7 +1391,7 @@
                             </div>
 
                             <div class="col-12">
-                                <label class="form-label small fw-semibold">Archivo del Documento (PDF o Imagen) *</label>
+                                <label class="form-label small fw-semibold">Archivo (PDF o imagen) *</label>
                                 <div id="dropzone-doc" class="dropzone-sigem" tabindex="0" role="button" aria-label="Arrastrar o seleccionar documento">
                                     <input type="file" class="dropzone-input-hidden" id="doc-archivo" accept=".pdf,image/*">
                                     <div class="dropzone-icon"><i class="bi bi-cloud-arrow-up"></i></div>
@@ -1690,7 +1404,7 @@
                     </div>
                     <div class="modal-footer border-top">
                         <button type="button" class="btn btn-secundario btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-primario btn-sm">Subir y Registrar</button>
+                        <button type="submit" class="btn btn-primario btn-sm">Subir y registrar</button>
                     </div>
                 </form>
             </div>
@@ -1702,16 +1416,16 @@
          ========================================================== -->
     <div class="modal fade" id="modalExpedienteEquipo" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content" style="border-radius: 14px; border: 1px solid var(--borde-fino); overflow: hidden;">
+            <div class="modal-content" style="overflow: hidden;">
                 <div class="exp-header-bar">
                     <div class="d-flex justify-content-between align-items-start gap-3">
                         <div class="overflow-hidden">
                             <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
                                 <span class="badge-soft-neutral" id="exp-badge-id">#-</span>
                                 <span id="exp-badge-estatus" class="badge-soft-success">Funcional</span>
-                                <span class="badge-soft-neutral" id="exp-badge-hospital"><i class="bi bi-hospital"></i> -</span>
+                                <span class="badge-soft-neutral" id="exp-badge-hospital">-</span>
                             </div>
-                            <h5 class="fw-bold mb-1 text-truncate" style="color: var(--verde-imss);" id="exp-titulo-equipo">Expediente del Equipo</h5>
+                            <h5 class="fw-bold mb-1 text-truncate" id="exp-titulo-equipo">Expediente del Equipo</h5>
                             <div class="small text-muted" id="exp-subtitulo-codigos">NNI: - • SN: -</div>
                         </div>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
@@ -1720,43 +1434,43 @@
                     <!-- Accesos rápidos del expediente (Solo Admin para mutaciones) -->
                     <div class="exp-quick-actions solo-admin d-none" id="exp-barra-acciones">
                         <button type="button" class="btn btn-primario btn-sm" onclick="expedienteIrAEditar()">
-                            <i class="bi bi-pencil me-1"></i> Editar Equipo
+                            <i class="bi bi-pencil me-1"></i> Editar
                         </button>
                         <button type="button" class="btn btn-secundario btn-sm" onclick="expedienteIrATransferir()">
-                            <i class="bi bi-arrow-left-right me-1"></i> Transferir Hospital
+                            <i class="bi bi-arrow-left-right me-1"></i> Transferir
                         </button>
                         <button type="button" class="btn btn-secundario btn-sm" onclick="expedienteIrAMantenimiento()">
-                            <i class="bi bi-wrench-adjustable me-1"></i> + Mantenimiento
+                            <i class="bi bi-plus-lg me-1"></i> Mantenimiento
                         </button>
                         <button type="button" class="btn btn-secundario btn-sm" onclick="expedienteIrADocumento()">
-                            <i class="bi bi-cloud-arrow-up me-1"></i> + Documento
+                            <i class="bi bi-plus-lg me-1"></i> Documento
                         </button>
                     </div>
                 </div>
 
                 <div class="modal-body pt-3">
                     <!-- 4 Pestañas del Expediente -->
-                    <ul class="nav nav-tabs mb-3 small fw-semibold" id="tabs-expediente-equipo" role="tablist">
+                    <ul class="nav nav-tabs mb-3" id="tabs-expediente-equipo" role="tablist">
                         <li class="nav-item" role="presentation">
                             <button class="nav-link active" id="btn-tab-exp-general" data-bs-toggle="tab" data-bs-target="#tab-exp-general" type="button" role="tab">
-                                <i class="bi bi-info-circle me-1"></i> General
+                                General
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
                             <button class="nav-link" id="btn-tab-exp-mant" data-bs-toggle="tab" data-bs-target="#tab-exp-mantenimientos" type="button" role="tab">
-                                <i class="bi bi-wrench-adjustable me-1"></i> Mantenimientos
+                                Mantenimientos
                                 <span id="badge-exp-mants" class="exp-tab-count">0</span>
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
                             <button class="nav-link" id="btn-tab-exp-transf" data-bs-toggle="tab" data-bs-target="#tab-exp-transferencias" type="button" role="tab">
-                                <i class="bi bi-arrow-left-right me-1"></i> Transferencias
+                                Transferencias
                                 <span id="badge-exp-transfs" class="exp-tab-count">0</span>
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
                             <button class="nav-link" id="btn-tab-exp-docs" data-bs-toggle="tab" data-bs-target="#tab-exp-documentos" type="button" role="tab">
-                                <i class="bi bi-folder2-open me-1"></i> Documentos
+                                Documentos
                                 <span id="badge-exp-docs" class="exp-tab-count">0</span>
                             </button>
                         </li>
@@ -1819,7 +1533,7 @@
                 </div>
 
                 <div class="modal-footer border-top">
-                    <button type="button" class="btn btn-secundario btn-sm" data-bs-dismiss="modal">Cerrar Expediente</button>
+                    <button type="button" class="btn btn-secundario btn-sm" data-bs-dismiss="modal">Cerrar</button>
                 </div>
             </div>
         </div>
@@ -1830,10 +1544,10 @@
          ========================================================== -->
     <div class="modal fade" id="modalCrearEquipoIndividual" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--borde-fino);">
+            <div class="modal-content">
                 <div class="modal-header border-bottom" style="background-color: var(--bg-fondo);">
                     <h6 class="modal-title fw-bold">
-                        <i class="bi bi-plus-circle me-2" style="color: var(--verde-imss);"></i>Registrar Equipos Médicos
+                        <i class="bi bi-plus-circle me-2" style="color: var(--verde-imss);"></i>Registrar equipos médicos
                     </h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
@@ -1842,12 +1556,12 @@
                     <ul class="nav nav-tabs mb-3 small fw-semibold" id="tabs-alta-equipos-ind" role="tablist">
                         <li class="nav-item" role="presentation">
                             <button class="nav-link active" id="btn-tab-ind-manual" data-bs-toggle="tab" data-bs-target="#tab-ind-manual" type="button" role="tab">
-                                <i class="bi bi-ui-checks me-1"></i> Registro Individual / Varios
+                                <i class="bi bi-ui-checks me-1"></i> Registro individual o múltiple
                             </button>
                         </li>
                         <li class="nav-item" role="presentation">
                             <button class="nav-link" id="btn-tab-ind-csv" data-bs-toggle="tab" data-bs-target="#tab-ind-csv" type="button" role="tab">
-                                <i class="bi bi-filetype-csv me-1"></i> Importación Masiva desde CSV
+                                <i class="bi bi-filetype-csv me-1"></i> Importación masiva desde CSV
                             </button>
                         </li>
                     </ul>
@@ -1869,17 +1583,17 @@
                                         </div>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label small fw-semibold">Unidad Médica / Hospital *</label>
+                                        <label class="form-label small fw-semibold">Unidad médica / hospital *</label>
                                         <select class="form-select form-select-sm" id="ind-eq-hospital" required></select>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label small fw-semibold">Proveedor Asignado</label>
+                                        <label class="form-label small fw-semibold">Proveedor asignado</label>
                                         <select class="form-select form-select-sm" id="ind-eq-proveedor">
                                             <option value="">Sin proveedor asignado</option>
                                         </select>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label small fw-semibold">Nombre del Equipo *</label>
+                                        <label class="form-label small fw-semibold">Nombre del equipo *</label>
                                         <input type="text" class="form-control form-control-sm" id="ind-eq-nombre" placeholder="Ej. Ventilador Mecánico" required>
                                     </div>
                                     <div class="col-md-4">
@@ -1899,7 +1613,7 @@
                                         <input type="text" class="form-control form-control-sm" id="ind-eq-modelo">
                                     </div>
                                     <div class="col-md-2">
-                                        <label class="form-label small fw-semibold">Año Adquisición</label>
+                                        <label class="form-label small fw-semibold">Año adquisición</label>
                                         <input type="number" class="form-control form-control-sm" id="ind-eq-anio-adquisicion" min="1950" max="2100" placeholder="Ej. 2026">
                                     </div>
                                     <div class="col-md-2">
@@ -1911,18 +1625,18 @@
                                         <input type="text" class="form-control form-control-sm" id="ind-eq-nni" placeholder="Opcional">
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label small fw-semibold">¿Cuenta con Garantía?</label>
+                                        <label class="form-label small fw-semibold">¿Cuenta con garantía?</label>
                                         <select class="form-select form-select-sm" id="ind-eq-garantia" onchange="toggleIndGarantia()">
                                             <option value="false">No</option>
                                             <option value="true">Sí</option>
                                         </select>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label small fw-semibold">Expiración de Garantía</label>
+                                        <label class="form-label small fw-semibold">Expiración de garantía</label>
                                         <input type="date" class="form-control form-control-sm" id="ind-eq-fecha-garantia" disabled>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label small fw-semibold">Estatus Funcional</label>
+                                        <label class="form-label small fw-semibold">Estatus funcional</label>
                                         <select class="form-select form-select-sm" id="ind-eq-estatus">
                                             <option value="true">Funcional</option>
                                             <option value="false">Fuera de servicio/Inactivo</option>
@@ -1941,7 +1655,7 @@
                                             <div class="form-check form-switch mb-0">
                                                 <input class="form-check-input" type="checkbox" role="switch" id="ind-eq-modo-multiple" onchange="actualizarTextoBotonGuardarEquipo()">
                                                 <label class="form-check-label small fw-semibold" for="ind-eq-modo-multiple" style="color: var(--verde-imss);">
-                                                    Añadir varios equipos <span class="text-muted fw-normal">(mantiene la ventana abierta conservando Hospital, Proveedor y Área)</span>
+                                                    Añadir varios equipos <span class="text-muted fw-normal">(mantiene abierta la ventana y conserva hospital, proveedor y área)</span>
                                                 </label>
                                             </div>
                                             <span id="ind-eq-contador-sesion" class="badge-soft-success d-none">0 añadidos</span>
@@ -1954,12 +1668,12 @@
                                     <button type="button" class="btn btn-secundario btn-sm" onclick="guardarEquipoYAnadirOtro()" title="Guarda este equipo y deja el formulario listo para capturar otro">
                                         <i class="bi bi-plus-square me-1"></i> Guardar y añadir otro
                                     </button>
-                                    <button type="submit" class="btn btn-primario btn-sm" id="btn-submit-ind-eq">Registrar Equipo en Hospital</button>
+                                    <button type="submit" class="btn btn-primario btn-sm" id="btn-submit-ind-eq">Registrar equipo</button>
                                 </div>
                             </form>
                         </div>
 
-                        <!-- Pestaña B: Importación Masiva desde CSV directamente a un Hospital -->
+                        <!-- Pestaña B: Importación masiva desde CSV directamente a un Hospital -->
                         <div class="tab-pane fade" id="tab-ind-csv" role="tabpanel">
                             <div id="ind-csv-feedback" class="alert small py-2 d-none mb-3"></div>
                             <form id="form-subir-csv-ind">
@@ -1975,11 +1689,11 @@
                                         </div>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label small fw-semibold">Unidad Médica / Hospital *</label>
+                                        <label class="form-label small fw-semibold">Unidad médica / hospital *</label>
                                         <select class="form-select form-select-sm" id="ind-csv-hospital" required></select>
                                     </div>
                                     <div class="col-md-4">
-                                        <label class="form-label small fw-semibold">Proveedor del Lote (Opcional)</label>
+                                        <label class="form-label small fw-semibold">Proveedor del lote (opcional)</label>
                                         <select class="form-select form-select-sm" id="ind-csv-proveedor">
                                             <option value="">Sin proveedor asignado</option>
                                         </select>
@@ -1987,7 +1701,7 @@
                                 </div>
 
                                 <!-- Recordatorio para una correcta importación de CSV -->
-                                <div class="guia-csv-box" style="border-left: 4px solid var(--dorado-sutil);">
+                                <div class="guia-csv-box">
                                     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
                                         <div>
                                             <div class="fw-bold small" style="color: var(--verde-imss);">
@@ -1998,7 +1712,7 @@
                                             </p>
                                         </div>
                                         <button type="button" class="btn btn-secundario btn-sm" onclick="descargarPlantillaCSV()">
-                                            <i class="bi bi-download me-1"></i> Descargar Plantilla CSV de Ejemplo
+                                            <i class="bi bi-download me-1"></i> Descargar plantilla CSV
                                         </button>
                                     </div>
                                     <div class="mb-2 d-flex flex-wrap gap-1">
@@ -2051,10 +1765,10 @@
          ========================================================== -->
     <div class="modal fade" id="modalTransferirEquipo" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--borde-fino);">
+            <div class="modal-content">
                 <div class="modal-header border-bottom" style="background-color: var(--bg-fondo);">
                     <h6 class="modal-title fw-bold">
-                        <i class="bi bi-arrow-left-right me-2" style="color: var(--verde-imss);"></i>Transferencia e Historial de Ubicación Hospitalaria
+                        <i class="bi bi-arrow-left-right me-2" style="color: var(--verde-imss);"></i>Transferencia y ubicación del equipo
                     </h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
@@ -2081,11 +1795,11 @@
                         <h6 class="fw-bold small text-uppercase text-muted mb-2">Ejecutar Nueva Transferencia de Unidad</h6>
                         <div class="row g-2 align-items-end">
                             <div class="col-md-5">
-                                <label class="form-label small fw-semibold">Hospital Destino *</label>
+                                <label class="form-label small fw-semibold">Hospital destino *</label>
                                 <select class="form-select form-select-sm" id="transf-eq-destino" required></select>
                             </div>
                             <div class="col-md-5">
-                                <label class="form-label small fw-semibold">Motivo u Oficio de Salida *</label>
+                                <label class="form-label small fw-semibold">Motivo u oficio de salida *</label>
                                 <input type="text" class="form-control form-control-sm" id="transf-eq-motivo" 
                                        placeholder="Ej. Préstamo de apoyo a Urgencias / Oficio #104" minlength="5" required>
                             </div>
@@ -2099,7 +1813,7 @@
 
                     <!-- Historial de movimientos de este equipo -->
                     <h6 class="fw-bold small text-uppercase text-muted mb-2">
-                        <i class="bi bi-clock-history me-1"></i> Historial de Transferencias
+                        <i class="bi bi-clock-history me-1"></i> Historial de transferencias
                     </h6>
                     <div class="table-responsive" style="max-height: 240px; overflow-y: auto;">
                         <table class="table-clean">
@@ -2130,9 +1844,9 @@
          ========================================================== -->
     <div class="modal fade" id="modalEditarEquipo" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-lg modal-dialog-centered">
-            <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--borde-fino);">
+            <div class="modal-content">
                 <div class="modal-header border-bottom">
-                    <h6 class="modal-title fw-bold">Editar Equipo Médico</h6>
+                    <h6 class="modal-title fw-bold">Editar equipo médico</h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <form id="form-editar-equipo">
@@ -2140,15 +1854,15 @@
                         <input type="hidden" id="edit-eq-id">
                         <div class="row g-3">
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold">Nombre del Equipo *</label>
+                                <label class="form-label small fw-semibold">Nombre del equipo *</label>
                                 <input type="text" class="form-control form-control-sm" id="edit-eq-nombre" required>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold">Hospital Asignado</label>
+                                <label class="form-label small fw-semibold">Hospital asignado</label>
                                 <select class="form-select form-select-sm" id="edit-eq-hospital"></select>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold">Proveedor Asignado</label>
+                                <label class="form-label small fw-semibold">Proveedor asignado</label>
                                 <select class="form-select form-select-sm" id="edit-eq-proveedor"></select>
                             </div>
                             <div class="col-md-4">
@@ -2160,7 +1874,7 @@
                                 <input type="text" class="form-control form-control-sm" id="edit-eq-subarea">
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold">Estatus Funcional</label>
+                                <label class="form-label small fw-semibold">Estatus funcional</label>
                                 <select class="form-select form-select-sm" id="edit-eq-estatus">
                                     <option value="true">Funcional</option>
                                     <option value="false">Fuera de servicio/Inactivo</option>
@@ -2176,7 +1890,7 @@
                                 <input type="text" class="form-control form-control-sm" id="edit-eq-modelo">
                             </div>
                             <div class="col-md-2">
-                                <label class="form-label small fw-semibold">Año Adquisición</label>
+                                <label class="form-label small fw-semibold">Año adquisición</label>
                                 <input type="number" class="form-control form-control-sm" id="edit-eq-anio-adquisicion" min="1950" max="2100" placeholder="Ej. 2025">
                             </div>
                             <div class="col-md-2">
@@ -2188,14 +1902,14 @@
                                 <input type="text" class="form-control form-control-sm" id="edit-eq-nni">
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold">¿Tiene Garantía?</label>
+                                <label class="form-label small fw-semibold">¿Tiene garantía?</label>
                                 <select class="form-select form-select-sm" id="edit-eq-garantia" onchange="toggleEditGarantia()">
                                     <option value="false">No</option>
                                     <option value="true">Sí</option>
                                 </select>
                             </div>
                             <div class="col-md-4">
-                                <label class="form-label small fw-semibold">Expiración de Garantía</label>
+                                <label class="form-label small fw-semibold">Expiración de garantía</label>
                                 <input type="date" class="form-control form-control-sm" id="edit-eq-fecha-garantia">
                             </div>
                             <div class="col-md-4">
@@ -2206,7 +1920,7 @@
                     </div>
                     <div class="modal-footer border-top">
                         <button type="button" class="btn btn-secundario btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-primario btn-sm">Guardar Cambios</button>
+                        <button type="submit" class="btn btn-primario btn-sm">Guardar cambios</button>
                     </div>
                 </form>
             </div>
@@ -2217,9 +1931,9 @@
          ========================================================== -->
     <div class="modal fade" id="modalEditarMantenimiento" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--borde-fino);">
+            <div class="modal-content">
                 <div class="modal-header border-bottom">
-                    <h6 class="modal-title fw-bold">Editar Registro de Mantenimiento</h6>
+                    <h6 class="modal-title fw-bold">Editar mantenimiento</h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <form id="form-editar-mantenimiento">
@@ -2227,15 +1941,15 @@
                         <input type="hidden" id="edit-mant-id">
                         <div class="row g-3">
                             <div class="col-12">
-                                <label class="form-label small fw-semibold">Equipo Médico *</label>
+                                <label class="form-label small fw-semibold">Equipo médico *</label>
                                 <select class="form-select form-select-sm" id="edit-mant-equipo" required></select>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Proveedor Asignado</label>
+                                <label class="form-label small fw-semibold">Proveedor asignado</label>
                                 <select class="form-select form-select-sm" id="edit-mant-proveedor"></select>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Tipo de Mantenimiento *</label>
+                                <label class="form-label small fw-semibold">Tipo de mantenimiento *</label>
                                 <select class="form-select form-select-sm" id="edit-mant-tipo" required>
                                     <option value="PREVENTIVO">PREVENTIVO</option>
                                     <option value="CORRECTIVO">CORRECTIVO</option>
@@ -2243,22 +1957,22 @@
                                 </select>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Fecha de Realización *</label>
+                                <label class="form-label small fw-semibold">Fecha de realización *</label>
                                 <input type="date" class="form-control form-control-sm" id="edit-mant-fecha" required>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Próxima Fecha Programada</label>
+                                <label class="form-label small fw-semibold">Próxima fecha programada</label>
                                 <input type="date" class="form-control form-control-sm" id="edit-mant-prox-fecha">
                             </div>
                             <div class="col-12">
-                                <label class="form-label small fw-semibold">Observaciones / Detalles Técnicos</label>
+                                <label class="form-label small fw-semibold">Observaciones / detalles técnicos</label>
                                 <input type="text" class="form-control form-control-sm" id="edit-mant-obs" placeholder="Añadir o actualizar observaciones...">
                             </div>
                         </div>
                     </div>
                     <div class="modal-footer border-top">
                         <button type="button" class="btn btn-secundario btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-primario btn-sm">Guardar Cambios</button>
+                        <button type="submit" class="btn btn-primario btn-sm">Guardar cambios</button>
                     </div>
                 </form>
             </div>
@@ -2269,9 +1983,9 @@
          ========================================================== -->
     <div class="modal fade" id="modalEditarProveedor" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--borde-fino);">
+            <div class="modal-content">
                 <div class="modal-header border-bottom">
-                    <h6 class="modal-title fw-bold">Editar Información de Proveedor</h6>
+                    <h6 class="modal-title fw-bold">Editar proveedor</h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <form id="form-editar-proveedor">
@@ -2279,15 +1993,15 @@
                         <input type="hidden" id="edit-prov-id">
                         <div class="row g-3">
                             <div class="col-12">
-                                <label class="form-label small fw-semibold">Nombre de la Empresa / Proveedor *</label>
+                                <label class="form-label small fw-semibold">Nombre de la empresa *</label>
                                 <input type="text" class="form-control form-control-sm" id="edit-prov-nombre" required>
                             </div>
                             <div class="col-12">
-                                <label class="form-label small fw-semibold">Nombre del Contacto</label>
+                                <label class="form-label small fw-semibold">Nombre del contacto</label>
                                 <input type="text" class="form-control form-control-sm" id="edit-prov-contacto">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Correo Electrónico</label>
+                                <label class="form-label small fw-semibold">Correo electrónico</label>
                                 <input type="email" class="form-control form-control-sm" id="edit-prov-correo">
                             </div>
                             <div class="col-md-6">
@@ -2298,7 +2012,7 @@
                     </div>
                     <div class="modal-footer border-top">
                         <button type="button" class="btn btn-secundario btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-primario btn-sm">Guardar Cambios</button>
+                        <button type="submit" class="btn btn-primario btn-sm">Guardar cambios</button>
                     </div>
                 </form>
             </div>
@@ -2309,9 +2023,9 @@
          ========================================================== -->
     <div class="modal fade" id="modalEditarDocumento" tabindex="-1" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content" style="border-radius: 12px; border: 1px solid var(--borde-fino);">
+            <div class="modal-content">
                 <div class="modal-header border-bottom">
-                    <h6 class="modal-title fw-bold">Editar o Reemplazar Documento</h6>
+                    <h6 class="modal-title fw-bold">Editar o reemplazar documento</h6>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <form id="form-editar-documento">
@@ -2319,7 +2033,7 @@
                         <input type="hidden" id="edit-doc-id">
                         <div class="row g-3">
                             <div class="col-12">
-                                <label class="form-label small fw-semibold">Título / Nombre del Documento *</label>
+                                <label class="form-label small fw-semibold">Título / nombre del documento *</label>
                                 <input type="text" class="form-control form-control-sm" id="edit-doc-titulo" required>
                             </div>
                             <div class="col-md-6">
@@ -2331,11 +2045,11 @@
                                 </select>
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label small fw-semibold">Registro Destino *</label>
+                                <label class="form-label small fw-semibold">Registro destino *</label>
                                 <select class="form-select form-select-sm" id="edit-doc-destino" required></select>
                             </div>
                             <div class="col-12">
-                                <label class="form-label small fw-semibold">Reemplazar Archivo (Opcional)</label>
+                                <label class="form-label small fw-semibold">Reemplazar archivo (opcional)</label>
                                 <input type="file" class="form-control form-control-sm" id="edit-doc-archivo">
                                 <small class="text-muted" style="font-size: 0.75rem;">Si no seleccionas ningún archivo, se conservará el PDF o imagen actual.</small>
                             </div>
@@ -2343,7 +2057,7 @@
                     </div>
                     <div class="modal-footer border-top">
                         <button type="button" class="btn btn-secundario btn-sm" data-bs-dismiss="modal">Cancelar</button>
-                        <button type="submit" class="btn btn-primario btn-sm">Guardar Cambios</button>
+                        <button type="submit" class="btn btn-primario btn-sm">Guardar cambios</button>
                     </div>
                 </form>
             </div>
@@ -2446,6 +2160,12 @@
             return `${hayMarca ? marca : "Sin marca"} / ${hayModelo ? modelo : "Sin modelo"}`;
         }
 
+        function formatearTipoMantenimiento(tipo) {
+            if (!tieneValorTexto(tipo)) return '<span class="text-muted small">Sin tipo</span>';
+            const t = String(tipo).trim().toLowerCase();
+            return t.charAt(0).toUpperCase() + t.slice(1);
+        }
+
         function formatearCodigoNNI_SN(nni, sn) {
             if (tieneValorTexto(nni)) {
                 return `<code>${String(nni).trim()}</code>`;
@@ -2505,8 +2225,8 @@
             }
             if (estatus === false) {
                 return textoLargo
-                    ? `<span class="badge-soft-danger"><i class="bi bi-exclamation-octagon"></i> Fuera de servicio/Inactivo</span>`
-                    : `<span class="badge-soft-danger">Fuera de servicio/Inactivo</span>`;
+                    ? `<span class="badge-soft-danger">Fuera de servicio</span>`
+                    : `<span class="badge-soft-danger">Fuera de servicio</span>`;
             }
             return textoLargo
                 ? `<span class="badge-soft-neutral"><i class="bi bi-question-circle"></i> Sin información</span>`
@@ -3100,8 +2820,8 @@
                     tiempoTexto: formatearTiempoRelativoNotif(m.dias_restantes),
                     titulo: nombreLimpio,
                     descripcion: esCritica
-                        ? `Mantenimiento ${m.tipo_mantenimiento} atrasado (${m.proxima_fecha})`
-                        : `Mantenimiento ${m.tipo_mantenimiento} programado (${m.proxima_fecha})`,
+                        ? `Mantenimiento ${m.tipo_mantenimiento === "OTRO" ? "" : String(m.tipo_mantenimiento).toLowerCase() + " "}atrasado (${m.proxima_fecha})`
+                        : `Mantenimiento ${m.tipo_mantenimiento === "OTRO" ? "" : String(m.tipo_mantenimiento).toLowerCase() + " "}programado (${m.proxima_fecha})`,
                     meta: `${codigoTexto} • Orden #${m.id_mantenimiento}`,
                     leida: vistas.has(uid),
                     destinoVista: "vista-mantenimientos",
@@ -3161,7 +2881,7 @@
                 badgeCampana.classList.add("d-none");
             }
 
-            document.getElementById("notif-pill-pendientes").textContent = `${listaNotificacionesGlobal.length} activa(s)`;
+            document.getElementById("notif-pill-pendientes").textContent = `${listaNotificacionesGlobal.length} ${listaNotificacionesGlobal.length === 1 ? "activa" : "activas"}`;
 
             document.getElementById("dot-tab-todas").classList.toggle("d-none", noLeidasTodas === 0);
             document.getElementById("dot-tab-garantias").classList.toggle("d-none", noLeidasGar === 0);
@@ -3292,7 +3012,7 @@
                 document.getElementById("kpi-total-equipos").textContent = k.total_equipos ?? 0;
                 const sinEst = k.equipos_sin_estatus ?? 0;
                 document.getElementById("kpi-sub-equipos").textContent = sinEst > 0
-                    ? `${k.equipos_funcionales ?? 0} op. · ${sinEst} sin info`
+                    ? `${k.equipos_funcionales ?? 0} operando · ${sinEst} sin estatus`
                     : `${k.equipos_funcionales ?? 0} operando`;
 
                 const pct = Number(k.porcentaje_disponibilidad ?? 0);
@@ -3308,7 +3028,7 @@
                 const ring = document.getElementById("kpi-ring-progreso");
                 if (ring) {
                     ring.style.strokeDashoffset = offset.toFixed(1);
-                    ring.style.stroke = pct >= 85 ? "#059669" : (pct >= 65 ? "#D97706" : "#DC2626");
+                    ring.style.stroke = pct >= 85 ? "#1F5143" : (pct >= 65 ? "#C08A2E" : "#A8261B");
                 }
 
                 const fueraServ = k.equipos_fuera_servicio ?? 0;
@@ -3317,33 +3037,33 @@
                 document.getElementById("kpi-fuera-servicio").textContent = fueraServ;
                 const badgeSinInfo = document.getElementById("kpi-badge-sin-estatus");
                 if (badgeSinInfo) {
-                    badgeSinInfo.textContent = `${sinInfoEst} sin info`;
+                    badgeSinInfo.textContent = `${sinInfoEst} sin estatus`;
                     badgeSinInfo.className = sinInfoEst > 0 ? "badge-soft-warning" : "badge-soft-neutral";
                 }
                 const subFuera = document.getElementById("kpi-sub-fuera-servicio");
                 if (subFuera) {
                     subFuera.textContent = totalRevisar > 0
-                        ? `${totalRevisar} por revisar (${fueraServ} inact. · ${sinInfoEst} sin info)`
+                        ? `${totalRevisar} requieren revisión`
                         : "Sin pendientes de revisión";
                 }
                 document.getElementById("kpi-garantias").textContent = k.garantias_alerta ?? 0;
                 document.getElementById("kpi-sub-garantias").textContent = k.garantias_vencidas > 0
-                    ? `${k.garantias_vencidas} vencida(s)`
-                    : "Sin vencidas";
+                    ? `${k.garantias_vencidas} ${k.garantias_vencidas === 1 ? "vencida" : "vencidas"} · 30 días`
+                    : "Próximos 30 días";
 
                 document.getElementById("kpi-mantenimientos").textContent = k.mantenimientos_alerta ?? 0;
                 document.getElementById("kpi-sub-mantenimientos").textContent = k.mantenimientos_atrasados > 0
-                    ? `${k.mantenimientos_atrasados} atrasado(s)`
+                    ? `${k.mantenimientos_atrasados} ${k.mantenimientos_atrasados === 1 ? "atrasado" : "atrasados"} · 30 días`
                     : "Al corriente";
 
                 document.getElementById("kpi-total-hospitales").textContent = k.total_hospitales ?? 0;
                 document.getElementById("kpi-sub-hospitales").textContent = k.inventarios_en_proceso > 0
-                    ? `${k.inventarios_en_proceso} inv. en proceso`
+                    ? `${k.inventarios_en_proceso} ${k.inventarios_en_proceso === 1 ? "inventario en proceso" : "inventarios en proceso"}`
                     : "Sin censos abiertos";
 
                 // 2. Poblar Recuadros de Estado por Unidad Médica
                 const hospitales = data.estado_por_hospital || [];
-                document.getElementById("badge-resumen-unidades").textContent = `${hospitales.length} unidad(es)`;
+                document.getElementById("badge-resumen-unidades").textContent = `${hospitales.length} ${hospitales.length === 1 ? "unidad" : "unidades"}`;
                 const grid = document.getElementById("grid-estado-hospitales");
 
                 if (hospitales.length === 0) {
@@ -3355,8 +3075,8 @@
                     const pFunc = Number(h.porcentaje_funcional || 0);
                     const claseBar = pFunc >= 85 ? "" : (pFunc >= 65 ? "media" : "baja");
                     const badgeAlertas = h.total_alertas > 0
-                        ? `<span class="badge-soft-warning"><i class="bi bi-exclamation-triangle"></i> ${h.total_alertas}</span>`
-                        : `<span class="badge-soft-success"><i class="bi bi-check2"></i> Al día</span>`;
+                        ? `<span class="badge-soft-warning">${h.total_alertas} ${h.total_alertas === 1 ? "alerta" : "alertas"}</span>`
+                        : `<span class="badge-soft-success">Al día</span>`;
 
                     return `
                         <div class="hospital-tile" onclick="irAEquiposConFiltro({ idHospital: ${h.id_hospital} })" title="Ver equipos de ${h.nombre}">
@@ -3368,9 +3088,9 @@
                                 ${badgeAlertas}
                             </div>
                             <div>
-                                <div class="d-flex justify-content-between align-items-center small mb-1">
-                                    <span class="text-muted">${h.total_equipos} equipo(s)</span>
-                                    <strong style="color: var(--verde-imss);">${pFunc}% op.</strong>
+                                <div class="hospital-tile-stats">
+                                    <span>${h.total_equipos} ${h.total_equipos === 1 ? "equipo" : "equipos"}</span>
+                                    <span><strong>${pFunc}%</strong> operativo</span>
                                 </div>
                                 <div class="hospital-progress-track">
                                     <div class="hospital-progress-fill ${claseBar}" style="width: ${pFunc}%;"></div>
@@ -3403,8 +3123,7 @@
             if (filtradas.length === 0) {
                 contenedor.innerHTML = `
                     <div class="text-center py-4 px-3">
-                        <i class="bi bi-check2-circle text-success d-block mb-1" style="font-size: 1.7rem;"></i>
-                        <div class="fw-semibold small text-dark">Sin alertas pendientes</div>
+                        <div class="fw-semibold small">Sin alertas pendientes</div>
                         <small class="text-muted">No hay vencimientos en esta categoría dentro de los próximos 30 días.</small>
                     </div>`;
                 return;
@@ -3421,12 +3140,10 @@
                     <div class="alert-feed-item ${claseBorde}"
                          onclick="marcarNotificacionComoLeida('${item.uid}', '${item.destinoVista}', ${item.indexNav})">
                         <div class="alert-feed-top">
-                            <div class="alert-feed-title text-truncate" title="${item.titulo}">
-                                <i class="bi ${icono} me-1 text-muted"></i>${item.titulo}
-                            </div>
+                            <div class="alert-feed-title text-truncate" title="${item.titulo}">${item.titulo}</div>
                             ${badgeTiempo}
                         </div>
-                        <div class="small text-secondary mb-1">${item.descripcion}</div>
+                        <div class="alert-feed-desc">${item.descripcion}</div>
                         <div class="alert-feed-meta">${item.meta}</div>
                     </div>
                 `;
@@ -3593,8 +3310,8 @@
             document.getElementById("form-hospital-modal").reset();
             document.getElementById("hosp-modal-id").value = "";
             document.getElementById("hosp-modal-estado").value = "Chihuahua";
-            document.getElementById("titulo-form-hospital-modal").innerHTML = `<i class="bi bi-plus-circle me-1"></i>Registrar Nuevo Hospital`;
-            document.getElementById("btn-guardar-hospital-modal").textContent = "Guardar Hospital";
+            document.getElementById("titulo-form-hospital-modal").innerHTML = `<i class="bi bi-plus-circle me-1"></i>Registrar hospital`;
+            document.getElementById("btn-guardar-hospital-modal").textContent = "Guardar hospital";
             panel.classList.remove("d-none");
             document.getElementById("hosp-modal-nombre").focus();
         }
@@ -3606,8 +3323,8 @@
             document.getElementById("hosp-modal-nombre").value = h.nombre || "";
             document.getElementById("hosp-modal-ciudad").value = h.ciudad || "";
             document.getElementById("hosp-modal-estado").value = h.estado || "Chihuahua";
-            document.getElementById("titulo-form-hospital-modal").innerHTML = `<i class="bi bi-pencil-square me-1"></i>Editar Hospital #${h.id_hospital}`;
-            document.getElementById("btn-guardar-hospital-modal").textContent = "Guardar Cambios";
+            document.getElementById("titulo-form-hospital-modal").innerHTML = `<i class="bi bi-pencil-square me-1"></i>Editar hospital #${h.id_hospital}`;
+            document.getElementById("btn-guardar-hospital-modal").textContent = "Guardar cambios";
             document.getElementById("panel-form-hospital-modal").classList.remove("d-none");
             document.getElementById("hosp-modal-nombre").focus();
         }
@@ -3814,8 +3531,8 @@
                 const esProceso = inv.estado === "EN_PROCESO";
                 const claseEstadoCard = esProceso ? "estado-proceso" : "estado-finalizado";
                 const badgeEstado = esProceso
-                    ? `<span class="badge-soft-warning">EN PROCESO</span>`
-                    : `<span class="badge-soft-success">FINALIZADO</span>`;
+                    ? `<span class="badge-soft-warning">En proceso</span>`
+                    : `<span class="badge-soft-success">Finalizado</span>`;
                 const btnEliminar = esAdmin
                     ? `<button class="btn btn-secundario btn-sm text-danger" onclick="eliminarInventarioDirecto(${inv.id_inventario})" title="Cancelar / Eliminar inventario">
                            <i class="bi bi-trash"></i>
@@ -3837,13 +3554,13 @@
                                 </div>
                                 <div class="entity-card-meta-item">
                                     <i class="bi bi-cpu"></i>
-                                    <span><strong class="text-dark">${totalEq}</strong> equipo(s) censado(s)</span>
+                                    <span><strong>${totalEq}</strong> ${totalEq === 1 ? "equipo censado" : "equipos censados"}</span>
                                 </div>
                             </div>
                         </div>
                         <div class="entity-card-footer">
                             <button class="btn btn-primario btn-sm flex-grow-1" onclick="abrirCapturaInventario(${inv.id_inventario}, ${inv.id_hospital}, '${inv.fecha}', '${inv.estado}')">
-                                <i class="bi ${esProceso && esAdmin ? 'bi-pencil-square' : 'bi-eye'} me-1"></i> ${esProceso && esAdmin ? 'Continuar Captura' : 'Ver Equipos'}
+                                <i class="bi ${esProceso && esAdmin ? 'bi-pencil-square' : 'bi-eye'} me-1"></i> ${esProceso && esAdmin ? 'Continuar captura' : 'Ver equipos'}
                             </button>
                             <button class="btn btn-secundario btn-sm" onclick="descargarExcelInventario(${inv.id_inventario})" title="Descargar Excel">
                                 <i class="bi bi-file-earmark-excel text-success"></i>
@@ -3866,11 +3583,11 @@
                     <td class="fw-semibold">#${inv.id_inventario}</td>
                     <td>${mapaHospitales[inv.id_hospital] || 'Hospital #' + inv.id_hospital}</td>
                     <td>${inv.fecha}</td>
-                    <td><span class="badge-soft-neutral">${totalEq} equipo(s)</span></td>
+                    <td><span class="badge-soft-neutral">${totalEq} ${(totalEq) === 1 ? "equipo" : "equipos"}</span></td>
                     <td><span class="${inv.estado === 'EN_PROCESO' ? 'badge-soft-warning' : 'badge-soft-success'}">${inv.estado}</span></td>
                     <td class="d-flex flex-wrap gap-2">
                         <button class="btn btn-secundario btn-sm" onclick="abrirCapturaInventario(${inv.id_inventario}, ${inv.id_hospital}, '${inv.fecha}', '${inv.estado}')">
-                            <i class="bi bi-eye me-1"></i> Ver Equipos
+                            <i class="bi bi-eye me-1"></i> Ver equipos
                         </button>
                         <button class="btn btn-secundario btn-sm" onclick="descargarExcelInventario(${inv.id_inventario})" title="Descargar Excel de este inventario">
                             <i class="bi bi-file-earmark-excel text-success me-1"></i> Excel
@@ -3894,7 +3611,7 @@
 
             document.getElementById("titulo-inventario-activo").textContent = `Inventario #${idInv} — ${mapaHospitales[idHosp] || 'Hospital #' + idHosp} (${fecha})`;
             const badgeEstado = document.getElementById("badge-estado-inv-activo");
-            badgeEstado.textContent = estado === "EN_PROCESO" ? "EN PROCESO" : estado;
+            badgeEstado.textContent = estado === "EN_PROCESO" ? "En proceso" : (estado === "FINALIZADO" ? "Finalizado" : estado);
             badgeEstado.className = estado === "EN_PROCESO" ? "badge-soft-warning" : "badge-soft-success";
 
             const esEditable = (estado === "EN_PROCESO" && usuarioActual.rol === "ADMIN");
@@ -3996,7 +3713,7 @@
             const res = await fetch(`/equipos/?id_inventario=${idInventarioActivo}`);
             const equipos = await res.json();
             const badgeCount = document.getElementById("badge-conteo-eq-inv-activo");
-            if (badgeCount) badgeCount.textContent = `${Array.isArray(equipos) ? equipos.length : 0} equipo(s)`;
+            if (badgeCount) badgeCount.textContent = `${Array.isArray(equipos) ? equipos.length : 0} ${(Array.isArray(equipos) ? equipos.length : 0) === 1 ? "equipo" : "equipos"}`;
             document.getElementById("tabla-equipos-inventario-activo").innerHTML = equipos.length === 0 
                 ? `<tr><td colspan="10" class="text-center text-muted py-3">Sin equipos registrados en este inventario.</td></tr>` 
                 : equipos.map(eq => {
@@ -4076,7 +3793,7 @@
                 const res = await fetch(`/equipos/?${params.toString()}`);
                 const equipos = await res.json();
                 listaEquiposActuales = Array.isArray(equipos) ? equipos : [];
-                document.getElementById("contador-equipos-filtrados").textContent = `${listaEquiposActuales.length} equipo(s)`;
+                document.getElementById("contador-equipos-filtrados").textContent = `${listaEquiposActuales.length} ${(listaEquiposActuales.length) === 1 ? "equipo" : "equipos"}`;
                 if (listaEquiposActuales.length === 0) {
                     tbody.innerHTML = `<tr><td colspan="9" class="text-center text-muted py-3">Sin resultados para los filtros seleccionados.</td></tr>`;
                     return;
@@ -4099,12 +3816,12 @@
                                 <span>${eq.nombre_equipo || ('Equipo #' + eq.id_equipo)}</span>
                             </button>
                         </td>
-                        <td>${mapaHospitales[eq.id_hospital] || 'Sin hospital'}<br><small class="text-muted">${textoProv}</small></td>
-                        <td>${limpiarTexto(eq.area, false, "Sin información")}<br><small class="text-muted">${tieneValorTexto(eq.subarea) ? eq.subarea : 'Sin información'}</small></td>
-                        <td>${formatearMarcaModelo(eq.marca, eq.modelo, true)}</td>
-                        <td>${limpiarTexto(eq.anio_adquisicion, false, "Sin información")}</td>
-                        <td>NNI: ${limpiarTexto(eq.nni, true, "Sin NNI")}<br><small class="text-muted">SN: ${limpiarTexto(eq.sn, false, "Sin número de serie")}</small></td>
-                        <td>${eq.garantia ? `<span class="badge-soft-success">Vence: ${limpiarTexto(eq.fecha_expgarantia)}</span>` : '<span class="badge-soft-neutral">Sin garantía</span>'}</td>
+                        <td class="celda-nowrap"><span class="celda-principal">${mapaHospitales[eq.id_hospital] || 'Sin hospital'}</span><span class="celda-secundaria">${textoProv}</span></td>
+                        <td><span class="celda-principal">${tieneValorTexto(eq.area) ? eq.area : '<span class="text-muted">—</span>'}</span>${tieneValorTexto(eq.subarea) ? `<span class="celda-secundaria">${eq.subarea}</span>` : ''}</td>
+                        <td><span class="celda-principal">${tieneValorTexto(eq.marca) ? eq.marca : '<span class="text-muted">—</span>'}</span>${tieneValorTexto(eq.modelo) ? `<span class="celda-secundaria">${eq.modelo}</span>` : ''}</td>
+                        <td class="celda-nowrap">${tieneValorTexto(eq.anio_adquisicion) ? eq.anio_adquisicion : '<span class="text-muted">—</span>'}</td>
+                        <td class="celda-nowrap"><span class="celda-principal"><code>${tieneValorTexto(eq.nni) ? eq.nni : '—'}</code></span><span class="celda-secundaria">SN ${tieneValorTexto(eq.sn) ? `<code class="text-muted">${eq.sn}</code>` : '—'}</span></td>
+                        <td class="celda-nowrap">${eq.garantia ? `<span class="celda-principal">Vigente</span><span class="celda-secundaria">Vence ${limpiarTexto(eq.fecha_expgarantia)}</span>` : '<span class="text-muted">Sin garantía</span>'}</td>
                         <td>${renderBadgeEstatusEquipo(eq.estatusfuncional)}</td>
                         <td>
                             <div class="d-flex gap-1">
@@ -4138,7 +3855,7 @@
             const esMultiple = document.getElementById("ind-eq-modo-multiple").checked;
             const btn = document.getElementById("btn-submit-ind-eq");
             if (btn) {
-                btn.textContent = esMultiple ? "Guardar y Continuar" : "Registrar Equipo en Hospital";
+                btn.textContent = esMultiple ? "Guardar y continuar" : "Registrar equipo";
             }
         }
 
@@ -4416,7 +4133,7 @@
 
             document.getElementById("exp-contenido-general").innerHTML = `
                 <div class="exp-spec-card">
-                    <span class="exp-spec-label"><i class="bi bi-hospital"></i> Unidad Médica</span>
+                    <span class="exp-spec-label"><i class="bi bi-hospital"></i> Unidad médica</span>
                     <div class="exp-spec-value">${nombreHosp}</div>
                 </div>
                 <div class="exp-spec-card">
@@ -4432,7 +4149,7 @@
                     <div class="exp-spec-value">${limpiarTexto(eq.modelo, false, (!tieneValorTexto(eq.marca) && !tieneValorTexto(eq.modelo)) ? "Sin marca/modelo" : "Sin modelo")}</div>
                 </div>
                 <div class="exp-spec-card">
-                    <span class="exp-spec-label"><i class="bi bi-calendar-event"></i> Año de Adquisición</span>
+                    <span class="exp-spec-label"><i class="bi bi-calendar-event"></i> Año de adquisición</span>
                     <div class="exp-spec-value">${limpiarTexto(eq.anio_adquisicion, false, "Sin información")}</div>
                 </div>
                 <div class="exp-spec-card">
@@ -4440,7 +4157,7 @@
                     <div class="exp-spec-value">${limpiarTexto(eq.nni, true, "Sin NNI")}</div>
                 </div>
                 <div class="exp-spec-card">
-                    <span class="exp-spec-label"><i class="bi bi-hash"></i> Número de Serie (SN)</span>
+                    <span class="exp-spec-label"><i class="bi bi-hash"></i> Número de serie (SN)</span>
                     <div class="exp-spec-value">${limpiarTexto(eq.sn, true, "Sin número de serie")}</div>
                 </div>
                 <div class="exp-spec-card">
@@ -4452,7 +4169,7 @@
                     <div class="exp-spec-value">${garantiaHtml}</div>
                 </div>
                 <div class="exp-spec-card">
-                    <span class="exp-spec-label"><i class="bi bi-activity"></i> Estatus Funcional</span>
+                    <span class="exp-spec-label"><i class="bi bi-activity"></i> Estatus funcional</span>
                     <div class="exp-spec-value">${estatusHtml}</div>
                 </div>
                 <div class="exp-spec-card full-width">
@@ -4476,13 +4193,13 @@
                 }
                 tbody.innerHTML = items.map(m => {
                     const provNom = m.id_proveedor ? (mapaProveedores[m.id_proveedor] || `Proveedor #${m.id_proveedor}`) : `<span class="text-muted small">Sin proveedor</span>`;
-                    const badgeTipo = m.tipo_mantenimiento === "CORRECTIVO" ? "badge-soft-danger" : (m.tipo_mantenimiento === "PREVENTIVO" ? "badge-soft-success" : "badge-soft-neutral");
+                    const badgeTipo = "badge-soft-neutral";
                     return `<tr>
-                        <td>#${m.id_mantenimiento}</td>
-                        <td><span class="${badgeTipo}">${limpiarTexto(m.tipo_mantenimiento)}</span></td>
+                        <td class="text-muted">#${m.id_mantenimiento}</td>
+                        <td><span class="${badgeTipo}">${formatearTipoMantenimiento(m.tipo_mantenimiento)}</span></td>
                         <td>${provNom}</td>
-                        <td>${limpiarTexto(m.fecha)}</td>
-                        <td>${limpiarTexto(m.prox_fecha)}</td>
+                        <td class="celda-nowrap">${limpiarTexto(m.fecha)}</td>
+                        <td class="celda-nowrap">${limpiarTexto(m.prox_fecha)}</td>
                         <td>${limpiarTexto(m.observaciones, false, "Sin observaciones")}</td>
                     </tr>`;
                 }).join("");
@@ -4512,7 +4229,7 @@
                     return `<tr>
                         <td class="small text-nowrap">${fechaLocal}</td>
                         <td><span class="badge-soft-neutral">${t.hospital_origen_nombre}</span></td>
-                        <td><span class="badge-soft-success"><i class="bi bi-arrow-right me-1"></i>${t.hospital_destino_nombre}</span></td>
+                        <td>${t.hospital_destino_nombre}</td>
                         <td>${limpiarTexto(t.motivo)}</td>
                         <td class="small text-muted">${limpiarTexto(t.usuario_nombre)}</td>
                     </tr>`;
@@ -4665,7 +4382,7 @@
                     return `<tr>
                         <td class="small text-nowrap">${fechaLocal}</td>
                         <td><span class="badge-soft-neutral">${t.hospital_origen_nombre}</span></td>
-                        <td><span class="badge-soft-success"><i class="bi bi-arrow-right me-1"></i>${t.hospital_destino_nombre}</span></td>
+                        <td>${t.hospital_destino_nombre}</td>
                         <td>${limpiarTexto(t.motivo)}</td>
                         <td class="small text-muted">${limpiarTexto(t.usuario_nombre)}</td>
                     </tr>`;
@@ -4867,7 +4584,7 @@
                 return true;
             });
 
-            badgeCount.textContent = `${filtrados.length} equipo(s)`;
+            badgeCount.textContent = `${filtrados.length} ${(filtrados.length) === 1 ? "equipo" : "equipos"}`;
 
             if (filtrados.length === 0) {
                 selEq.innerHTML = `<option value="">Sin equipos coincidentes</option>`;
@@ -4941,13 +4658,18 @@
                            </td>`
                         : "";
                     const textoProv = m.id_proveedor ? (mapaProveedores[m.id_proveedor] || `Proveedor #${m.id_proveedor}`) : `<span class="text-muted small">Sin proveedor</span>`;
+                    const etiquetaEq = mapaEquipos[m.id_equipo] || ('Equipo #' + m.id_equipo);
+                    const partesEq = String(etiquetaEq).match(/^(.*) \((.*)\)$/);
+                    const celdaEquipo = partesEq
+                        ? `<span class="celda-principal fw-medium">${partesEq[1]}</span><span class="celda-secundaria">${partesEq[2]}</span>`
+                        : `<span class="celda-principal fw-medium">${etiquetaEq}</span>`;
                     return `<tr>
-                        <td>#${m.id_mantenimiento}</td>
-                        <td class="fw-medium">${mapaEquipos[m.id_equipo] || 'Equipo #' + m.id_equipo}</td>
+                        <td class="text-muted">#${m.id_mantenimiento}</td>
+                        <td>${celdaEquipo}</td>
                         <td>${textoProv}</td>
-                        <td><span class="badge-soft-neutral">${limpiarTexto(m.tipo_mantenimiento)}</span></td>
-                        <td>${limpiarTexto(m.fecha)}</td>
-                        <td>${limpiarTexto(m.prox_fecha)}</td>
+                        <td><span class="badge-soft-neutral">${formatearTipoMantenimiento(m.tipo_mantenimiento)}</span></td>
+                        <td class="celda-nowrap">${limpiarTexto(m.fecha)}</td>
+                        <td class="celda-nowrap">${limpiarTexto(m.prox_fecha)}</td>
                         <td>${limpiarTexto(m.observaciones, false, "Sin observaciones")}</td>
                         ${colAccion}
                     </tr>`;
@@ -5355,7 +5077,7 @@
                     }
                     return true;
                 });
-                badgeCount.textContent = `${filtrados.length} equipo(s)`;
+                badgeCount.textContent = `${filtrados.length} ${(filtrados.length) === 1 ? "equipo" : "equipos"}`;
                 selDestino.innerHTML = filtrados.length === 0
                     ? `<option value="">Sin equipos con esos filtros</option>`
                     : `<option value="">Selecciona un equipo (${filtrados.length})...</option>` +
@@ -5394,8 +5116,8 @@
                 const hospNom = mapaHospitales[inv.id_hospital] || `Hospital #${inv.id_hospital}`;
                 const totalEq = mapaConteoEquiposInventario[String(inv.id_inventario)] ?? 0;
                 const badgeEst = inv.estado === "EN_PROCESO"
-                    ? `<span class="badge-soft-warning">EN PROCESO</span>`
-                    : `<span class="badge-soft-success">FINALIZADO</span>`;
+                    ? `<span class="badge-soft-warning">En proceso</span>`
+                    : `<span class="badge-soft-success">Finalizado</span>`;
 
                 cont.innerHTML = `
                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-1">
@@ -5413,7 +5135,7 @@
                         </div>
                         <div>
                             <span class="mant-equipo-preview-label">Equipos Censados</span>
-                            <span class="mant-equipo-preview-value">${totalEq} equipo(s)</span>
+                            <span class="mant-equipo-preview-value">${totalEq} ${(totalEq) === 1 ? "equipo" : "equipos"}</span>
                         </div>
                     </div>
                 `;
@@ -5512,9 +5234,9 @@
                     if (d.id_equipo) {
                         asociado = `<span class="badge-soft-neutral"><i class="bi bi-cpu me-1"></i>${mapaEquipos[d.id_equipo] || 'Equipo #' + d.id_equipo}</span>`;
                     } else if (d.id_mantenimiento) {
-                        asociado = `<span class="badge-soft-warning"><i class="bi bi-wrench me-1"></i>Mantenimiento #${d.id_mantenimiento}</span>`;
+                        asociado = `<span class="badge-soft-neutral">Mantenimiento #${d.id_mantenimiento}</span>`;
                     } else {
-                        asociado = `<span class="badge-soft-success"><i class="bi bi-clipboard2-check me-1"></i>${mapaInventarios[d.id_inventario] || 'Inventario #' + d.id_inventario}</span>`;
+                        asociado = `<span class="badge-soft-neutral">${mapaInventarios[d.id_inventario] || 'Inventario #' + d.id_inventario}</span>`;
                     }
                     const tituloSeguro = (d.nombredocumento || "").replace(/'/g, "");
                     const botonesAdmin = esAdmin
