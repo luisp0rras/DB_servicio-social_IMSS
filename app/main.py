@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import text, or_, cast, String
+from sqlalchemy.exc import IntegrityError
 from .database import get_db, SessionLocal, engine
 from . import models, schemas
 
@@ -29,6 +30,56 @@ load_dotenv()
 
 # Verifica y crea tablas nuevas si aún no existen en PostgreSQL.
 models.Base.metadata.create_all(bind=engine)
+
+def asegurar_restriccion_rol_usuarios() -> None:
+    """
+    Migración segura e idempotente al arranque: si la base de datos en PostgreSQL
+    fue creada con una versión anterior donde usuarios.rol solo permitía ADMIN y EMPLEADO,
+    actualiza automáticamente la restricción CHECK para admitir también INACTIVO.
+    """
+    sql_migracion_rol = text("""
+        DO $$
+        DECLARE
+            r RECORD;
+        BEGIN
+            FOR r IN (
+                SELECT c.conname
+                FROM pg_constraint c
+                JOIN pg_class t ON c.conrelid = t.oid
+                JOIN pg_namespace n ON n.oid = t.relnamespace
+                WHERE t.relname = 'usuarios'
+                  AND n.nspname = current_schema()
+                  AND c.contype = 'c'
+                  AND pg_get_constraintdef(c.oid) ILIKE '%rol%'
+                  AND pg_get_constraintdef(c.oid) NOT ILIKE '%INACTIVO%'
+            ) LOOP
+                EXECUTE format('ALTER TABLE usuarios DROP CONSTRAINT %I', r.conname);
+            END LOOP;
+
+            IF NOT EXISTS (
+                SELECT 1
+                FROM pg_constraint c
+                JOIN pg_class t ON c.conrelid = t.oid
+                JOIN pg_namespace n ON n.oid = t.relnamespace
+                WHERE t.relname = 'usuarios'
+                  AND n.nspname = current_schema()
+                  AND c.contype = 'c'
+                  AND pg_get_constraintdef(c.oid) ILIKE '%rol%'
+                  AND pg_get_constraintdef(c.oid) ILIKE '%INACTIVO%'
+            ) THEN
+                ALTER TABLE usuarios
+                ADD CONSTRAINT chk_usuarios_rol
+                CHECK (rol IN ('ADMIN', 'EMPLEADO', 'INACTIVO'));
+            END IF;
+        END $$;
+    """)
+    try:
+        with engine.begin() as conn:
+            conn.execute(sql_migracion_rol)
+    except Exception as e:
+        print(f"[Migración SIGEM] Aviso al verificar restricción de usuarios.rol: {e}")
+
+asegurar_restriccion_rol_usuarios()
 
 # ==========================================================
 # CONFIGURACIÓN DE CARPETAS Y DIRECTORIOS ESTÁTICOS
@@ -438,16 +489,23 @@ def cambiar_rol_o_estado_usuario(
 ):
     """Permite a un Administrador cambiar el rol de un usuario o bloquear su acceso (INACTIVO)."""
     verificar_es_admin(db, id_admin_que_autoriza)
-    if id_usuario_objetivo == id_admin_que_autoriza and nuevo_rol != "ADMIN":
-        raise HTTPException(status_code=400, detail="No puedes quitarte el rol de Administrador ni desactivar tu propia cuenta.")
     nuevo_rol = nuevo_rol.upper().strip()
     if nuevo_rol not in ["ADMIN", "EMPLEADO", "INACTIVO"]:
         raise HTTPException(status_code=400, detail="Rol no válido. Usa ADMIN, EMPLEADO o INACTIVO.")
+    if id_usuario_objetivo == id_admin_que_autoriza and nuevo_rol != "ADMIN":
+        raise HTTPException(status_code=400, detail="No puedes quitarte el rol de Administrador ni desactivar tu propia cuenta.")
     usuario_objetivo = db.query(models.Usuario).filter(models.Usuario.id_usuario == id_usuario_objetivo).first()
     if not usuario_objetivo:
         raise HTTPException(status_code=404, detail="Usuario no encontrado.")
     usuario_objetivo.rol = nuevo_rol
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=400,
+            detail=f"PostgreSQL rechazó el cambio de rol a '{nuevo_rol}'. Verifica la restricción CHECK de la columna usuarios.rol ({str(e.orig)})."
+        )
     db.refresh(usuario_objetivo)
     return usuario_objetivo
 
@@ -557,6 +615,9 @@ def confirmar_recuperacion_password(datos: schemas.RecuperarPasswordConfirmacion
     usuario = db.query(models.Usuario).filter(models.Usuario.correo == datos.correo).first()
     if not usuario:
         raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+    if usuario.rol == "INACTIVO":
+        del codigos_recuperacion[datos.correo]
+        raise HTTPException(status_code=403, detail="Esta cuenta está desactivada. Contacta a un Administrador.")
     usuario.password_hash = encriptar_password(datos.nueva_password)
     db.commit()
     del codigos_recuperacion[datos.correo]

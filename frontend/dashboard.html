@@ -1225,6 +1225,7 @@
                            placeholder="Buscar usuario por nombre o correo..." oninput="cargarListaUsuariosAdmin()">
                 </div>
             </div>
+            <div id="alerta-usuarios" class="alert d-none small py-2 mb-3"></div>
             <div class="card-clean">
                 <div class="table-responsive">
                     <table class="table-clean">
@@ -5699,6 +5700,7 @@
                         <td><span class="text-muted small">Sesión actual protegida</span></td>
                     </tr>`;
                 }
+                const nombreSeguroUsr = `${u.primernombre} ${u.primerapellido}`.replace(/'/g, "");
                 return `<tr>
                     <td>#${u.id_usuario}</td>
                     <td class="fw-medium">${u.primernombre} ${u.primerapellido}</td>
@@ -5707,12 +5709,12 @@
                     <td><span class="${claseBadge}">${u.rol}</span></td>
                     <td>
                         <div class="d-flex align-items-center gap-2">
-                            <select class="form-select form-select-sm" style="width: auto;" onchange="cambiarRolUsuario(${u.id_usuario}, this.value)">
+                            <select class="form-select form-select-sm" style="min-width: 185px; width: auto; padding-right: 2rem;" onchange="cambiarRolUsuario(${u.id_usuario}, this.value, this)">
                                 <option value="EMPLEADO" ${u.rol === 'EMPLEADO' ? 'selected' : ''}>Empleado</option>
                                 <option value="ADMIN" ${u.rol === 'ADMIN' ? 'selected' : ''}>Administrador</option>
                                 <option value="INACTIVO" ${u.rol === 'INACTIVO' ? 'selected' : ''}>Inactivo (Bloquear)</option>
                             </select>
-                            <button class="btn btn-secundario btn-sm text-danger" onclick="eliminarUsuario(${u.id_usuario}, '${u.primernombre} ${u.primerapellido}')" title="Eliminar usuario permanentemente">
+                            <button class="btn btn-secundario btn-sm text-danger" onclick="eliminarUsuario(${u.id_usuario}, '${nombreSeguroUsr}')" title="Eliminar usuario permanentemente">
                                 <i class="bi bi-trash"></i>
                             </button>
                         </div>
@@ -5720,29 +5722,72 @@
                 </tr>`;
             }).join("");
         }
-        async function cambiarRolUsuario(idObjetivo, nuevoRol) {
-            const res = await fetch(`/usuarios/${idObjetivo}/cambiar-rol?nuevo_rol=${nuevoRol}&id_admin_que_autoriza=${usuarioActual.id_usuario}`, {
-                method: "PUT"
-            });
-            const data = await res.json();
-            if (res.ok) {
-                cargarListaUsuariosAdmin();
-            } else {
-                alert(data.detail || "No se pudo cambiar el rol.");
-                cargarListaUsuariosAdmin();
+
+        let timerAlertaUsuarios = null;
+        function mostrarAlertaUsuarios(mensaje, tipo = "success") {
+            const box = document.getElementById("alerta-usuarios");
+            if (!box) return;
+            box.textContent = mensaje;
+            box.className = `alert alert-${tipo} small py-2 mb-3`;
+            box.classList.remove("d-none");
+            if (timerAlertaUsuarios) clearTimeout(timerAlertaUsuarios);
+            if (tipo === "success") {
+                timerAlertaUsuarios = setTimeout(() => box.classList.add("d-none"), 3500);
             }
         }
+
+        async function leerJsonSeguro(res) {
+            const texto = await res.text();
+            try {
+                return texto ? JSON.parse(texto) : {};
+            } catch (e) {
+                return { detail: texto || `Error HTTP ${res.status}` };
+            }
+        }
+
+        async function cambiarRolUsuario(idObjetivo, nuevoRol, selectEl = null) {
+            if (selectEl) selectEl.disabled = true;
+            try {
+                const res = await fetch(`/usuarios/${idObjetivo}/cambiar-rol?nuevo_rol=${encodeURIComponent(nuevoRol)}&id_admin_que_autoriza=${usuarioActual.id_usuario}`, {
+                    method: "PUT"
+                });
+                const data = await leerJsonSeguro(res);
+                if (res.ok) {
+                    const nombre = data.primernombre ? `${data.primernombre} ${data.primerapellido || ""}`.trim() : `Usuario #${idObjetivo}`;
+                    mostrarAlertaUsuarios(`Rol de ${nombre} actualizado correctamente a ${data.rol || nuevoRol}.`, "success");
+                } else {
+                    const msg = data.detail || "No se pudo cambiar el rol del usuario.";
+                    mostrarAlertaUsuarios(msg, "danger");
+                    alert(msg);
+                }
+            } catch (err) {
+                const msg = "Error de conexión al intentar cambiar el rol del usuario.";
+                mostrarAlertaUsuarios(msg, "danger");
+                alert(msg);
+            } finally {
+                if (selectEl) selectEl.disabled = false;
+                await cargarListaUsuariosAdmin();
+            }
+        }
+
         async function eliminarUsuario(idObjetivo, nombreUsuario) {
             const confirmar = confirm(`¿Estás seguro de eliminar permanentemente al usuario "${nombreUsuario}"?\n\nConsejo: Si solo quieres quitarle el acceso sin borrarlo, puedes cambiar su estado a "Inactivo (Bloquear)".`);
             if (!confirmar) return;
-            const res = await fetch(`/usuarios/${idObjetivo}?id_admin_que_autoriza=${usuarioActual.id_usuario}`, {
-                method: "DELETE"
-            });
-            const data = await res.json();
-            if (res.ok) {
-                cargarListaUsuariosAdmin();
-            } else {
-                alert(data.detail || "No se pudo eliminar el usuario.");
+            try {
+                const res = await fetch(`/usuarios/${idObjetivo}?id_admin_que_autoriza=${usuarioActual.id_usuario}`, {
+                    method: "DELETE"
+                });
+                const data = await leerJsonSeguro(res);
+                if (res.ok) {
+                    mostrarAlertaUsuarios(data.mensaje || "Usuario eliminado correctamente.", "success");
+                    await cargarListaUsuariosAdmin();
+                } else {
+                    const msg = data.detail || "No se pudo eliminar el usuario.";
+                    mostrarAlertaUsuarios(msg, "danger");
+                    alert(msg);
+                }
+            } catch (err) {
+                alert("Error de conexión al intentar eliminar el usuario.");
             }
         }
         inicializarInterfaz();

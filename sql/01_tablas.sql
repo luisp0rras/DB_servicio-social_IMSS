@@ -172,3 +172,41 @@ END $$;
 -- 15. Migración segura: permitir NULL en estatusFuncional para soportar 'Sin información'
 ALTER TABLE equipos
 ALTER COLUMN estatusfuncional DROP NOT NULL;
+
+-- 16. Migración segura: actualizar restricción CHECK de usuarios.rol para permitir 'INACTIVO' (idempotente)
+DO $$
+DECLARE
+    r RECORD;
+BEGIN
+    -- Eliminar cualquier restricción CHECK antigua sobre la columna rol que no incluya 'INACTIVO'
+    FOR r IN (
+        SELECT c.conname
+        FROM pg_constraint c
+        JOIN pg_class t ON c.conrelid = t.oid
+        JOIN pg_namespace n ON n.oid = t.relnamespace
+        WHERE t.relname = 'usuarios'
+          AND n.nspname = current_schema()
+          AND c.contype = 'c'
+          AND pg_get_constraintdef(c.oid) ILIKE '%rol%'
+          AND pg_get_constraintdef(c.oid) NOT ILIKE '%INACTIVO%'
+    ) LOOP
+        EXECUTE format('ALTER TABLE usuarios DROP CONSTRAINT %I', r.conname);
+    END LOOP;
+
+    -- Crear la restricción actualizada si aún no existe una que contemple 'INACTIVO'
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint c
+        JOIN pg_class t ON c.conrelid = t.oid
+        JOIN pg_namespace n ON n.oid = t.relnamespace
+        WHERE t.relname = 'usuarios'
+          AND n.nspname = current_schema()
+          AND c.contype = 'c'
+          AND pg_get_constraintdef(c.oid) ILIKE '%rol%'
+          AND pg_get_constraintdef(c.oid) ILIKE '%INACTIVO%'
+    ) THEN
+        ALTER TABLE usuarios
+        ADD CONSTRAINT chk_usuarios_rol
+        CHECK (rol IN ('ADMIN', 'EMPLEADO', 'INACTIVO'));
+    END IF;
+END $$;
