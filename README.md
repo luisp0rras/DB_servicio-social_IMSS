@@ -1,6 +1,6 @@
-# SIGEM — Sistema Integral de Gestión de Equipo Médico
+# Base de Datos - Servicio Social
 
-**SIGEM** es una aplicación web desarrollada durante mi Servicio Social en Ingeniería Biomédica para llevar el control del inventario de equipo médico hospitalario en unidades médicas del IMSS en Chihuahua.
+Aplicación web desarrollada durante mi Servicio Social en Ingeniería Biomédica para llevar el control del inventario de equipo médico hospitalario en unidades médicas del IMSS en Chihuahua.
 
 La idea principal del sistema es dejar atrás el manejo disperso de hojas de cálculo y concentrar en un solo lugar los hospitales, censos de inventario, equipos médicos, transferencias entre unidades, mantenimientos, proveedores y documentos técnicos. Además, está diseñada para operar **dentro de la intranet hospitalaria sin salida a internet**.
 

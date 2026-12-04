@@ -1,6 +1,6 @@
 # Guía de Instalación y Uso — SIGEM
 
-Esta guía explica paso a paso cómo descargar, configurar y arrancar **SIGEM** desde cero en una computadora con Windows, así como el flujo básico para usarlo en el día a día.
+Esta guía explica paso a paso cómo descargar, configurar y arrancar la **web app** desde cero en una computadora con Windows, así como el flujo básico para usarlo en el día a día.
 
 ---
 
