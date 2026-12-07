@@ -9,7 +9,7 @@
     <link href="/app/vendor/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/app/vendor/bootstrap-icons.min.css">
     <!-- Hoja de estilos minimalista institucional -->
-    <link rel="stylesheet" href="/app/css/styles.css?v=2026-12-07-alertas">
+    <link rel="stylesheet" href="/app/css/styles.css?v=2026-12-07-sesiones">
 </head>
 <body>
     <!-- Fondo semitransparente al abrir menú en pantallas pequeñas -->
@@ -57,7 +57,7 @@
             <button class="nav-item-btn" onclick="cambiarVista('vista-perfil', this)">
                 <i class="bi bi-person-circle"></i> Mi perfil
             </button>
-            <button class="nav-item-btn solo-admin d-none" onclick="cambiarVista('vista-usuarios', this)">
+            <button class="nav-item-btn solo-admin d-none" onclick="cambiarVista('vista-usuarios', this)" id="nav-usuarios">
                 <i class="bi bi-people"></i> Usuarios
             </button>
         </nav>
@@ -894,7 +894,7 @@
                             <div class="flex-grow-1">
                                 <label class="form-label small fw-medium mb-1">Foto de perfil</label>
                                 <div class="d-flex gap-2">
-                                    <input type="file" class="form-control form-control-sm" id="input-archivo-foto" accept="image/*">
+                                    <input type="file" class="form-control form-control-sm" id="input-archivo-foto" accept=".jpg,.jpeg,.png,.gif,.webp,.bmp">
                                     <button type="button" class="btn btn-secundario btn-sm" onclick="subirFotoDesdeExplorador()">Subir</button>
                                 </div>
                                 <small class="text-muted" style="font-size: 0.75rem;">Formatos JPG o PNG desde tu computadora</small>
@@ -931,7 +931,7 @@
                             <div class="mb-4">
                                 <label class="form-label small fw-medium">Nueva contraseña</label>
                                 <div class="password-box">
-                                    <input type="password" class="form-control" id="pass-nueva" required>
+                                    <input type="password" class="form-control" id="pass-nueva" minlength="8" required placeholder="Mínimo 8 caracteres">
                                     <button type="button" class="btn-toggle-pass" onclick="alternarPassword('pass-nueva', this)"><i class="bi bi-eye"></i></button>
                                 </div>
                             </div>
@@ -948,7 +948,7 @@
             <div class="page-header">
                 <div>
                     <h1 class="page-title">Usuarios y permisos</h1>
-                    <p class="page-subtitle">Niveles de acceso (administrador o empleado) y bloqueo de cuentas inactivas.</p>
+                    <p class="page-subtitle">Aprueba cuentas nuevas, asigna niveles de acceso (administrador o empleado) y bloquea cuentas.</p>
                 </div>
                 <div class="col-md-4">
                     <input type="text" class="form-control form-control-sm" id="filtro-usuarios-input" 
@@ -956,17 +956,24 @@
                 </div>
             </div>
             <div id="alerta-usuarios" class="alert d-none small py-2 mb-3"></div>
+            <!-- Cuentas creadas desde el login: quedan inactivas hasta que un administrador les asigna rol -->
+            <div id="aviso-usuarios-pendientes" class="aviso-enfoque d-none" role="status">
+                <div class="aviso-enfoque-texto">
+                    <span class="aviso-enfoque-etiqueta">Por aprobar</span>
+                    <span id="aviso-usuarios-pendientes-texto"></span>
+                </div>
+            </div>
             <div class="card-clean">
                 <div class="table-responsive">
                     <table class="table-clean">
                         <thead>
                             <tr>
                                 <th>ID</th>
-                                <th>Nombre Completo</th>
-                                <th>Username</th>
-                                <th>Correo Electrónico</th>
-                                <th>Rol / Estado</th>
-                                <th>Acciones de Administrador</th>
+                                <th>Nombre completo</th>
+                                <th>Nombre de usuario</th>
+                                <th>Correo electrónico</th>
+                                <th>Rol / estado</th>
+                                <th>Acciones</th>
                             </tr>
                         </thead>
                         <tbody id="tabla-gestion-usuarios"></tbody>
@@ -1409,7 +1416,7 @@
                             <div class="col-12">
                                 <label class="form-label small fw-semibold">Archivo (PDF o imagen) *</label>
                                 <div id="dropzone-doc" class="dropzone-sigem" tabindex="0" role="button" aria-label="Arrastrar o seleccionar documento">
-                                    <input type="file" class="dropzone-input-hidden" id="doc-archivo" accept=".pdf,image/*">
+                                    <input type="file" class="dropzone-input-hidden" id="doc-archivo" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tif,.tiff,.doc,.docx,.xls,.xlsx,.odt,.ods,.txt,.csv">
                                     <div class="dropzone-icon"><i class="bi bi-cloud-arrow-up"></i></div>
                                     <div class="dropzone-title">Arrastra y suelta el PDF o imagen aquí</div>
                                     <div class="dropzone-subtitle">o haz clic para seleccionarlo desde tu computadora</div>
@@ -2066,7 +2073,7 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label small fw-semibold">Reemplazar archivo (opcional)</label>
-                                <input type="file" class="form-control form-control-sm" id="edit-doc-archivo">
+                                <input type="file" class="form-control form-control-sm" id="edit-doc-archivo" accept=".pdf,.jpg,.jpeg,.png,.gif,.webp,.bmp,.tif,.tiff,.doc,.docx,.xls,.xlsx,.odt,.ods,.txt,.csv">
                                 <small class="text-muted" style="font-size: 0.75rem;">Si no seleccionas ningún archivo, se conservará el PDF o imagen actual.</small>
                             </div>
                         </div>
@@ -2084,9 +2091,75 @@
          ========================================================== -->
     <script src="/app/vendor/bootstrap.bundle.min.js"></script>
     <script>
-        const usuarioGuardado = localStorage.getItem("usuario_imss");
-        if (!usuarioGuardado) window.location.href = "/app/login.html";
-        let usuarioActual = JSON.parse(usuarioGuardado);
+        // ================= SESIÓN SEGURA =================
+        // La identidad real la guarda el servidor en una cookie firmada (HttpOnly) que el navegador
+        // envía solo. localStorage solo conserva una copia de los datos para pintar la interfaz
+        // rápido; al arrancar se confirma contra /usuarios/yo (ver arrancarPanel).
+        let usuarioActual = (() => {
+            try { return JSON.parse(localStorage.getItem("usuario_imss")) || {}; } catch (e) { return {}; }
+        })();
+
+        // Cada operación que modifica datos (POST/PUT/DELETE exitoso) incrementa esta versión;
+        // así cargarCatalogosBase() sabe cuándo debe volver a pedir los catálogos al servidor.
+        let versionCatalogos = 0;
+        let redirigiendoPorSesion = false;
+        const fetchOriginal = window.fetch.bind(window);
+
+        /**
+         * Envoltura de fetch para todo el panel:
+         * - Si el servidor responde 401 (sesión vencida, cerrada o cuenta desactivada), lleva al
+         *   login una sola vez y detiene la operación en curso (no muestra errores confusos).
+         * - Marca los catálogos como desactualizados tras cualquier cambio exitoso.
+         */
+        window.fetch = async function (recurso, opciones = {}) {
+            const metodo = String((opciones && opciones.method) || "GET").toUpperCase();
+            const res = await fetchOriginal(recurso, { credentials: "same-origin", ...opciones });
+            if (res.status === 401) {
+                if (!redirigiendoPorSesion) {
+                    redirigiendoPorSesion = true;
+                    localStorage.removeItem("usuario_imss");
+                    window.location.href = "/app/login.html?sesion=vencida";
+                }
+                return new Promise(() => {});
+            }
+            const url = typeof recurso === "string" ? recurso : (recurso && recurso.url) || "";
+            if (res.ok && metodo !== "GET" && metodo !== "HEAD" && !url.startsWith("/alertas/")) {
+                versionCatalogos++;
+            }
+            return res;
+        };
+
+        /** Convierte la respuesta de error del servidor en texto legible (incluye errores de validación). */
+        function textoErrorServidor(data, porDefecto = "No se pudo completar la operación.") {
+            if (!data || !data.detail) return porDefecto;
+            if (Array.isArray(data.detail)) {
+                return data.detail.map(d => String(d.msg || "").replace(/^Value error, /, "")).filter(Boolean).join(" ") || porDefecto;
+            }
+            return String(data.detail);
+        }
+
+        /** Escapa texto antes de insertarlo como HTML (nombres y datos capturados por usuarios). */
+        function escaparHtml(valor) {
+            return String(valor ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+        }
+
+        /** Confirma la sesión con el servidor y actualiza los datos del usuario (p. ej. si cambió su rol). */
+        async function sincronizarSesion() {
+            try {
+                const res = await fetch("/usuarios/yo");
+                if (!res.ok) return false;
+                usuarioActual = await res.json();
+                localStorage.setItem("usuario_imss", JSON.stringify(usuarioActual));
+                return true;
+            } catch (e) {
+                // Servidor apagado o sin red: se intenta igual para mostrar los errores de conexión habituales.
+                return Boolean(usuarioActual && usuarioActual.id_usuario);
+            }
+        }
+
+        async function arrancarPanel() {
+            if (await sincronizarSesion()) inicializarInterfaz();
+        }
         let mapaHospitales = {};
         let mapaEquipos = {};
         let mapaProveedores = {};
@@ -2676,12 +2749,53 @@
             if (idVista === "vista-usuarios") cargarListaUsuariosAdmin();
         }
 
-        function cerrarSesion() {
+        /** Cierra la sesión también en el servidor (el pase deja de servir aunque alguien lo haya copiado). */
+        async function cerrarSesion() {
+            try {
+                await fetchOriginal("/usuarios/logout", { method: "POST", credentials: "same-origin" });
+            } catch (e) { /* sin conexión: igual se limpia este navegador */ }
             localStorage.removeItem("usuario_imss");
-            window.location.href = "/app/login.html";
+            window.location.href = "/app/login.html?sesion=cerrada";
         }
 
-        async function cargarCatalogosBase() {
+        // ================= CATÁLOGOS BASE CON CACHÉ =================
+        // Antes, cada cambio de vista volvía a descargar TODOS los equipos, hospitales, proveedores e
+        // inventarios. Ahora se reutilizan mientras nadie haya modificado datos desde este navegador
+        // (ver versionCatalogos) y por un máximo de 60 s, para reflejar cambios de otros usuarios.
+        // Si varias funciones los piden al mismo tiempo, se hace una sola descarga compartida.
+        const VIGENCIA_CATALOGOS_MS = 60000;
+        let catalogosVersionCargada = -1;
+        let catalogosCargadosEn = 0;
+        let promesaCatalogos = null;
+
+        async function cargarCatalogosBase({ forzar = false } = {}) {
+            const vigentes = !forzar
+                && catalogosVersionCargada === versionCatalogos
+                && (Date.now() - catalogosCargadosEn) < VIGENCIA_CATALOGOS_MS;
+            if (vigentes) return;
+            if (promesaCatalogos) return promesaCatalogos;
+            const versionAlIniciar = versionCatalogos;
+            promesaCatalogos = (async () => {
+                try {
+                    await descargarCatalogosBase();
+                    catalogosVersionCargada = versionAlIniciar;
+                    catalogosCargadosEn = Date.now();
+                } finally {
+                    promesaCatalogos = null;
+                }
+            })();
+            return promesaCatalogos;
+        }
+
+        /** Reemplaza las opciones de un <select> conservando lo que el usuario tenía elegido. */
+        function llenarSelect(select, opcionInicialHtml, opcionesHtml) {
+            if (!select) return;
+            const valorPrevio = select.value;
+            select.innerHTML = opcionInicialHtml + opcionesHtml;
+            if (valorPrevio && [...select.options].some(o => o.value === valorPrevio)) select.value = valorPrevio;
+        }
+
+        async function descargarCatalogosBase() {
             const [resHosp, resEq, resProv, resInv] = await Promise.all([
                 fetch("/hospitales/"),
                 fetch("/equipos/"),
@@ -2697,59 +2811,36 @@
             mapaInventarios = {};
             mapaEquipos = {};
 
-            const selectFiltroHosp = document.getElementById("filtro-eq-hospital");
-            const selectEditHosp = document.getElementById("edit-eq-hospital");
-            const selectIndHosp = document.getElementById("ind-eq-hospital");
-            const selectIndCsvHosp = document.getElementById("ind-csv-hospital");
-            selectFiltroHosp.innerHTML = `<option value="">Todos los hospitales</option>`;
-            selectEditHosp.innerHTML = `<option value="">Sin hospital</option>`;
-            selectIndHosp.innerHTML = `<option value="">Selecciona un hospital...</option>`;
-            if (selectIndCsvHosp) selectIndCsvHosp.innerHTML = `<option value="">Selecciona un hospital...</option>`;
-
+            // Las opciones se arman una sola vez como texto (antes se reconstruía el <select> por cada
+            // hospital, lo que se vuelve lento con catálogos grandes).
             catalogoHospitalesCompleto = Array.isArray(hospitales) ? hospitales : [];
-            catalogoHospitalesCompleto.forEach(h => {
+            const opcionesHosp = catalogoHospitalesCompleto.map(h => {
                 mapaHospitales[h.id_hospital] = `${h.nombre} (${h.ciudad})`;
-                const opt = `<option value="${h.id_hospital}">${h.nombre} - ${h.ciudad}</option>`;
-                selectFiltroHosp.innerHTML += opt;
-                selectEditHosp.innerHTML += opt;
-                selectIndHosp.innerHTML += opt;
-                if (selectIndCsvHosp) selectIndCsvHosp.innerHTML += opt;
-            });
-
-            const selectFiltroProv = document.getElementById("filtro-eq-proveedor");
-            const selectEditProv = document.getElementById("edit-eq-proveedor");
-            const selectAltaEqProv = document.getElementById("eq-proveedor");
-            const selectIndProv = document.getElementById("ind-eq-proveedor");
-            const selectIndCsvProv = document.getElementById("ind-csv-proveedor");
-            selectFiltroProv.innerHTML = `<option value="">Todos los proveedores</option>`;
-            selectEditProv.innerHTML = `<option value="">Sin proveedor</option>`;
-            selectAltaEqProv.innerHTML = `<option value="">Sin proveedor</option>`;
-            selectIndProv.innerHTML = `<option value="">Sin proveedor asignado</option>`;
-            if (selectIndCsvProv) selectIndCsvProv.innerHTML = `<option value="">Sin proveedor asignado</option>`;
+                return `<option value="${h.id_hospital}">${escaparHtml(h.nombre)} - ${escaparHtml(h.ciudad)}</option>`;
+            }).join("");
+            llenarSelect(document.getElementById("filtro-eq-hospital"), `<option value="">Todos los hospitales</option>`, opcionesHosp);
+            llenarSelect(document.getElementById("edit-eq-hospital"), `<option value="">Sin hospital</option>`, opcionesHosp);
+            llenarSelect(document.getElementById("ind-eq-hospital"), `<option value="">Selecciona un hospital...</option>`, opcionesHosp);
+            llenarSelect(document.getElementById("ind-csv-hospital"), `<option value="">Selecciona un hospital...</option>`, opcionesHosp);
 
             catalogoProveedoresCompleto = Array.isArray(proveedores) ? proveedores : [];
-            if (Array.isArray(proveedores)) {
-                proveedores.forEach(p => {
-                    mapaProveedores[p.id_proveedor] = p.nombre_proveedor;
-                    const opt = `<option value="${p.id_proveedor}">${p.nombre_proveedor}</option>`;
-                    selectFiltroProv.innerHTML += opt;
-                    selectEditProv.innerHTML += opt;
-                    selectAltaEqProv.innerHTML += opt;
-                    selectIndProv.innerHTML += opt;
-                    if (selectIndCsvProv) selectIndCsvProv.innerHTML += opt;
-                });
-            }
+            const opcionesProv = catalogoProveedoresCompleto.map(p => {
+                mapaProveedores[p.id_proveedor] = p.nombre_proveedor;
+                return `<option value="${p.id_proveedor}">${escaparHtml(p.nombre_proveedor)}</option>`;
+            }).join("");
+            llenarSelect(document.getElementById("filtro-eq-proveedor"), `<option value="">Todos los proveedores</option>`, opcionesProv);
+            llenarSelect(document.getElementById("edit-eq-proveedor"), `<option value="">Sin proveedor</option>`, opcionesProv);
+            llenarSelect(document.getElementById("eq-proveedor"), `<option value="">Sin proveedor</option>`, opcionesProv);
+            llenarSelect(document.getElementById("ind-eq-proveedor"), `<option value="">Sin proveedor asignado</option>`, opcionesProv);
+            llenarSelect(document.getElementById("ind-csv-proveedor"), `<option value="">Sin proveedor asignado</option>`, opcionesProv);
 
-            const selectFiltroInv = document.getElementById("filtro-eq-inventario");
-            selectFiltroInv.innerHTML = `<option value="">Cualquier inventario</option>`;
             catalogoInventariosCompleto = Array.isArray(inventarios) ? inventarios : [];
-            if (Array.isArray(inventarios)) {
-                inventarios.forEach(inv => {
-                    const nombreHosp = mapaHospitales[inv.id_hospital] || `Hospital #${inv.id_hospital}`;
-                    mapaInventarios[inv.id_inventario] = `Inventario #${inv.id_inventario} - ${nombreHosp} (${inv.fecha})`;
-                    selectFiltroInv.innerHTML += `<option value="${inv.id_inventario}">#${inv.id_inventario} — ${nombreHosp} [${inv.fecha}]</option>`;
-                });
-            }
+            const opcionesInv = catalogoInventariosCompleto.map(inv => {
+                const nombreHosp = mapaHospitales[inv.id_hospital] || `Hospital #${inv.id_hospital}`;
+                mapaInventarios[inv.id_inventario] = `Inventario #${inv.id_inventario} - ${nombreHosp} (${inv.fecha})`;
+                return `<option value="${inv.id_inventario}">#${inv.id_inventario} — ${escaparHtml(nombreHosp)} [${inv.fecha}]</option>`;
+            }).join("");
+            llenarSelect(document.getElementById("filtro-eq-inventario"), `<option value="">Cualquier inventario</option>`, opcionesInv);
 
             catalogoEquiposCompleto = Array.isArray(equipos) ? equipos : [];
             const setAnios = new Set();
@@ -3037,7 +3128,7 @@
             try {
                 await Promise.all([
                     (async () => {
-                        await cargarCatalogosBase();
+                        await cargarCatalogosBase({ forzar: true });
                         await Promise.all([
                             cargarResumenDashboard(),
                             cargarAlertas(false)
@@ -5491,7 +5582,7 @@
                 alerta.classList.remove("d-none");
                 inputFoto.value = "";
             } else {
-                alert(data.detail || "No se pudo subir la foto.");
+                alert(textoErrorServidor(data, "No se pudo subir la foto."));
             }
         }
         document.getElementById("form-actualizar-perfil").addEventListener("submit", async (e) => {
@@ -5503,7 +5594,7 @@
             });
             const data = await res.json();
             if (res.ok) { usuarioActual = data; localStorage.setItem("usuario_imss", JSON.stringify(usuarioActual)); inicializarInterfaz(); alerta.textContent = "Nombre de usuario actualizado."; alerta.className = "alert alert-success small py-2"; }
-            else { alerta.textContent = data.detail; alerta.className = "alert alert-danger small py-2"; }
+            else { alerta.textContent = textoErrorServidor(data); alerta.className = "alert alert-danger small py-2"; }
             alerta.classList.remove("d-none");
         });
         document.getElementById("form-cambiar-password").addEventListener("submit", async (e) => {
@@ -5515,14 +5606,42 @@
             });
             const data = await res.json();
             if (res.ok) { document.getElementById("form-cambiar-password").reset(); alerta.textContent = data.mensaje; alerta.className = "alert alert-success small py-2"; }
-            else { alerta.textContent = data.detail; alerta.className = "alert alert-danger small py-2"; }
+            else { alerta.textContent = textoErrorServidor(data); alerta.className = "alert alert-danger small py-2"; }
             alerta.classList.remove("d-none");
         });
 
         // ================= MÓDULO 8: GESTIÓN DE USUARIOS (SOLO ADMIN) =================
+        /** Muestra cuántas cuentas están inactivas o esperan aprobación (aviso en la vista y contador en el menú). */
+        function actualizarAvisoUsuariosPendientes(usuarios) {
+            const inactivos = usuarios.filter(u => u.rol === "INACTIVO").length;
+            const aviso = document.getElementById("aviso-usuarios-pendientes");
+            if (aviso) {
+                aviso.classList.toggle("d-none", inactivos === 0);
+                document.getElementById("aviso-usuarios-pendientes-texto").textContent = inactivos === 1
+                    ? "Hay 1 cuenta inactiva o pendiente de aprobación. Para aprobarla, cambia su rol a Empleado o Administrador."
+                    : `Hay ${inactivos} cuentas inactivas o pendientes de aprobación. Para aprobar una, cambia su rol a Empleado o Administrador.`;
+            }
+            const nav = document.getElementById("nav-usuarios");
+            if (nav) {
+                let contador = nav.querySelector(".nav-contador");
+                if (!contador) {
+                    contador = document.createElement("span");
+                    contador.className = "nav-contador";
+                    nav.appendChild(contador);
+                }
+                contador.textContent = inactivos;
+                contador.title = "Cuentas inactivas o pendientes de aprobación";
+                contador.classList.toggle("d-none", inactivos === 0);
+            }
+        }
+
         async function cargarListaUsuariosAdmin() {
             const res = await fetch("/usuarios/");
             let usuarios = await res.json();
+            if (!Array.isArray(usuarios)) return;
+            actualizarAvisoUsuariosPendientes(usuarios);
+            // Primero las cuentas que esperan aprobación
+            usuarios = [...usuarios].sort((a, b) => (a.rol === "INACTIVO" ? 0 : 1) - (b.rol === "INACTIVO" ? 0 : 1) || a.id_usuario - b.id_usuario);
             const tbody = document.getElementById("tabla-gestion-usuarios");
             if (!tbody) return;
             const inputFiltro = document.getElementById("filtro-usuarios-input");
@@ -5542,29 +5661,31 @@
                 let claseBadge = "badge-soft-neutral";
                 if (u.rol === "ADMIN") claseBadge = "badge-soft-success";
                 if (u.rol === "INACTIVO") claseBadge = "badge-soft-danger";
+                const nombreHtml = `${escaparHtml(u.primernombre)} ${escaparHtml(u.primerapellido)}`;
+                const etiquetaRol = u.rol === "INACTIVO" ? "Inactivo / pendiente" : (u.rol === "ADMIN" ? "Administrador" : "Empleado");
                 if (u.id_usuario === usuarioActual.id_usuario) {
                     return `<tr>
                         <td>#${u.id_usuario}</td>
-                        <td class="fw-medium">${u.primernombre} ${u.primerapellido} <span class="text-muted small">(Tú)</span></td>
-                        <td>${limpiarTexto(u.username)}</td>
-                        <td>${u.correo}</td>
-                        <td><span class="${claseBadge}">${u.rol}</span></td>
+                        <td class="fw-medium">${nombreHtml} <span class="text-muted small">(Tú)</span></td>
+                        <td>${u.username ? escaparHtml(u.username) : limpiarTexto(u.username)}</td>
+                        <td>${escaparHtml(u.correo)}</td>
+                        <td><span class="${claseBadge}">${etiquetaRol}</span></td>
                         <td><span class="text-muted small">Sesión actual protegida</span></td>
                     </tr>`;
                 }
-                const nombreSeguroUsr = `${u.primernombre} ${u.primerapellido}`.replace(/'/g, "");
-                return `<tr>
+                const nombreSeguroUsr = escaparHtml(`${u.primernombre} ${u.primerapellido}`.replace(/['\\]/g, ""));
+                return `<tr class="${u.rol === 'INACTIVO' ? 'fila-enfocada' : ''}">
                     <td>#${u.id_usuario}</td>
-                    <td class="fw-medium">${u.primernombre} ${u.primerapellido}</td>
-                    <td>${limpiarTexto(u.username)}</td>
-                    <td>${u.correo}</td>
-                    <td><span class="${claseBadge}">${u.rol}</span></td>
+                    <td class="fw-medium">${nombreHtml}</td>
+                    <td>${u.username ? escaparHtml(u.username) : limpiarTexto(u.username)}</td>
+                    <td>${escaparHtml(u.correo)}</td>
+                    <td><span class="${claseBadge}">${etiquetaRol}</span></td>
                     <td>
                         <div class="d-flex align-items-center gap-2">
                             <select class="form-select form-select-sm" style="min-width: 185px; width: auto; padding-right: 2rem;" onchange="cambiarRolUsuario(${u.id_usuario}, this.value, this)">
                                 <option value="EMPLEADO" ${u.rol === 'EMPLEADO' ? 'selected' : ''}>Empleado</option>
                                 <option value="ADMIN" ${u.rol === 'ADMIN' ? 'selected' : ''}>Administrador</option>
-                                <option value="INACTIVO" ${u.rol === 'INACTIVO' ? 'selected' : ''}>Inactivo (Bloquear)</option>
+                                <option value="INACTIVO" ${u.rol === 'INACTIVO' ? 'selected' : ''}>Inactivo / pendiente</option>
                             </select>
                             <button class="btn btn-secundario btn-sm text-danger" onclick="eliminarUsuario(${u.id_usuario}, '${nombreSeguroUsr}')" title="Eliminar usuario permanentemente">
                                 <i class="bi bi-trash"></i>
@@ -5607,6 +5728,7 @@
                 if (res.ok) {
                     const nombre = data.primernombre ? `${data.primernombre} ${data.primerapellido || ""}`.trim() : `Usuario #${idObjetivo}`;
                     mostrarAlertaUsuarios(`Rol de ${nombre} actualizado correctamente a ${data.rol || nuevoRol}.`, "success");
+                    cargarListaUsuariosAdmin();
                 } else {
                     const msg = data.detail || "No se pudo cambiar el rol del usuario.";
                     mostrarAlertaUsuarios(msg, "danger");
@@ -5642,7 +5764,7 @@
                 alert("Error de conexión al intentar eliminar el usuario.");
             }
         }
-        inicializarInterfaz();
+        arrancarPanel();
     </script>
 </body>
 </html>

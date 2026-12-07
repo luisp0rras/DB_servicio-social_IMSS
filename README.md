@@ -52,6 +52,9 @@ La idea principal del sistema es dejar atrás el manejo disperso de hojas de cá
 - **Operación local sin salida a internet:** Bootstrap 5, Bootstrap Icons, tipografías del sistema, aros SVG y avatares por defecto con iniciales se alojan y generan localmente dentro de la intranet.
 - **Campanita de notificaciones y correo único por hitos:** La campanita muestra vencimientos en los próximos 30 días dentro de la intranet. En segundo plano, el servidor revisa las fechas y envía un correo consolidado a los administradores únicamente en dos momentos: cuando faltan **7 días o menos** y cuando un registro **vence**, usando banderas en PostgreSQL para no repetir correos todos los días. *(El envío de correo y los códigos OTP solo operan si el equipo tiene conexión a internet y SMTP configurado; si está sin red, el resto de la plataforma sigue operando normalmente).*
 - **Roles y acceso seguro:** Control de acceso basado en roles (`ADMIN`, `EMPLEADO` e `INACTIVO`) validado en interfaz y en el servidor FastAPI, contraseñas almacenadas como hash con `bcrypt`, bloqueo inmediato para cuentas desactivadas y recuperación de acceso mediante código temporal OTP de 6 dígitos por correo.
+- **Sesiones firmadas:** El servidor identifica a cada usuario con un pase firmado (HMAC-SHA256) en una cookie `HttpOnly` y `SameSite=Strict`, revisado en cada petición. Sin sesión válida, ninguna ruta de datos ni archivo subido responde. Incluye cierre de sesión real, vencimiento configurable, límite de intentos de login y de códigos de recuperación, tipos y tamaño de archivo controlados, y documentación `/docs` oculta en producción.
+- **Registro con aprobación:** Las cuentas creadas desde el login quedan pendientes hasta que un administrador les asigna un rol. El menú muestra cuántas esperan aprobación.
+- **Rendimiento:** Los catálogos del panel se reutilizan entre pantallas en lugar de descargarse completos en cada cambio, y la base de datos recibe automáticamente los índices que necesita. Detalle en [`docs/seguridad-y-rendimiento.md`](docs/seguridad-y-rendimiento.md).
 
 ---
 
@@ -88,7 +91,8 @@ El script `sql/01_tablas.sql` crea la estructura relacional completa e incluye m
 │   ├── database.py               # Conexión a PostgreSQL y sesiones SQLAlchemy
 │   ├── main.py                   # API REST, exportación Excel, control SHA-256 y motor de alertas
 │   ├── models.py                 # Modelos ORM de las 10 tablas
-│   └── schemas.py                # Validaciones de entrada y salida (Pydantic v2)
+│   ├── schemas.py                # Validaciones de entrada y salida (Pydantic v2)
+│   └── seguridad.py              # Sesiones firmadas, protección de rutas y límite de intentos
 ├── frontend/
 │   ├── css/
 │   │   └── styles.css            # Estilos institucionales CMMS, tarjetas, modales y dropzones
@@ -98,8 +102,10 @@ El script `sql/01_tablas.sql` crea la estructura relacional completa e incluye m
 │   └── login.html                # Inicio de sesión, registro y recuperación de contraseña
 ├── sql/
 │   └── 01_tablas.sql             # Script DDL de tablas, restricciones, índices y migraciones
+├── tests/                        # Pruebas automáticas (python -m unittest discover -s tests)
 ├── archivos_subidos/             # PDFs, imágenes, avatares y control de CSV (ignorado en Git)
 ├── .env                          # Variables de entorno locales (ignorado en Git)
+├── .env.example                  # Plantilla de .env con todas las variables
 ├── .gitignore
 ├── Guía de Instalación y Uso.md  # Guía paso a paso de instalación y manual de usuario
 ├── README.md

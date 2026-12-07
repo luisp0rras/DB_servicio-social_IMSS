@@ -210,3 +210,15 @@ BEGIN
         CHECK (rol IN ('ADMIN', 'EMPLEADO', 'INACTIVO'));
     END IF;
 END $$;
+
+-- ==========================================================
+-- 17. Índices de rendimiento (v1.5)
+-- El servidor también los crea solo al arrancar; se incluyen aquí para instalaciones nuevas.
+-- ==========================================================
+CREATE INDEX IF NOT EXISTS idx_mant_proveedor ON mantenimientos(id_proveedor);
+CREATE INDEX IF NOT EXISTS idx_doc_equipo ON documentos(id_equipo);
+CREATE INDEX IF NOT EXISTS idx_doc_mantenimiento ON documentos(id_mantenimiento);
+CREATE INDEX IF NOT EXISTS idx_doc_inventario ON documentos(id_inventario);
+CREATE INDEX IF NOT EXISTS idx_inv_equipo_equipo ON inventario_equipo(id_equipo);
+CREATE INDEX IF NOT EXISTS idx_inv_usuario_usuario ON inventario_usuario(id_usuario);
+CREATE INDEX IF NOT EXISTS idx_transf_usuario ON transferencias_equipo(id_usuario);

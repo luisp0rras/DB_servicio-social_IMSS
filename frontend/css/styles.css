@@ -2151,3 +2151,20 @@ code,
 .notif-item-card {
     cursor: pointer;
 }
+
+/* Contador de cuentas por aprobar junto a "Usuarios" en el menú lateral */
+.nav-contador {
+    margin-left: auto;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background-color: var(--dorado-sutil);
+    color: #FFFFFF;
+    font-size: 0.68rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+}

@@ -68,12 +68,33 @@ En la carpeta raíz del proyecto (al mismo nivel que `README.md` y `requirements
 # Conexión a PostgreSQL
 DATABASE_URL=postgresql://postgres:TU_CONTRASENA_POSTGRES@localhost:5432/sigem_biomedica
 
+# Seguridad de sesiones (obligatorio, ver la nota de abajo)
+SIGEM_SECRET_KEY=PEGA_AQUI_LA_CLAVE_GENERADA
+SESION_HORAS=12
+COOKIE_SEGURA=false
+SIGEM_MODO=desarrollo
+MAX_ARCHIVO_MB=25
+
 # Configuración de correo Gmail (opcional, solo para alertas y recuperación de contraseña)
 SMTP_SERVER=smtp.gmail.com
 SMTP_PORT=587
 SMTP_USER=tu_correo@gmail.com
 SMTP_PASSWORD=tu_contrasena_de_aplicacion_de_16_letras
 ```
+
+También puedes copiar el archivo `.env.example` del proyecto, renombrarlo a `.env` y llenar tus datos.
+
+> **Clave secreta (`SIGEM_SECRET_KEY`):** firma las sesiones de los usuarios. Genera una propia con el entorno virtual activo:
+> ```powershell
+> python -c "import secrets; print(secrets.token_urlsafe(48))"
+> ```
+> Copia el resultado (una línea larga de letras y números) y pégalo después de `SIGEM_SECRET_KEY=`. No la compartas ni la subas a GitHub. Si no la configuras, el sistema funciona, pero todos tendrán que volver a iniciar sesión cada vez que reinicies el servidor.
+>
+> **Otras variables de seguridad:**
+> - `SESION_HORAS`: cuánto dura una sesión antes de pedir contraseña otra vez (12 = un turno).
+> - `COOKIE_SEGURA`: cámbialo a `true` solo cuando el servidor funcione con `https://`.
+> - `SIGEM_MODO=desarrollo` muestra la documentación de la API en `/docs`. En el servidor que usen los hospitales bórralo o pon `produccion`.
+> - `MAX_ARCHIVO_MB`: tamaño máximo de documentos y fotos.
 
 > **Sobre Gmail (`SMTP_PASSWORD`):** Gmail no acepta tu contraseña normal para aplicaciones externas. Debes activar la *Verificación en dos pasos* en tu cuenta de Google, ir a **Contraseñas de aplicaciones**, generar una para "SIGEM" y pegar ese código de 16 caracteres (sin espacios) en `SMTP_PASSWORD`.
 > **Operación sin internet:** Si usarás el sistema dentro de una intranet sin salida a internet, puedes dejar los campos `SMTP_*` vacíos; todos los módulos locales y la campanita de alertas funcionarán sin problema.
@@ -96,12 +117,12 @@ uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 Luego abre tu navegador en:
 - **Aplicación web:** `http://127.0.0.1:8000`
-- **Documentación API (Swagger):** `http://127.0.0.1:8000/docs`
-- **Prueba rápida de conexión a BD:** `http://127.0.0.1:8000/health-db`
+- **Documentación API (Swagger):** `http://127.0.0.1:8000/docs` (solo con `SIGEM_MODO=desarrollo`)
+- **Prueba rápida de conexión a BD:** `http://127.0.0.1:8000/health-db` (requiere haber iniciado sesión en ese navegador)
 
 ### 7. Crear tu primer usuario Administrador
 
-Por seguridad, todas las cuentas nuevas creadas desde la pantalla de registro nacen con rol `EMPLEADO`. Para convertir tu primera cuenta en `ADMIN`:
+Por seguridad, todas las cuentas nuevas creadas desde la pantalla de registro nacen **inactivas (pendientes de aprobación)** y no pueden entrar hasta que un administrador les asigna un rol. Como en una instalación nueva todavía no hay administrador, la primera cuenta se aprueba desde pgAdmin:
 
 1. Entra a `http://127.0.0.1:8000`, haz clic en **Crear cuenta** y regístrate con tu correo.
 2. Abre **pgAdmin 4** -> **Query Tool** sobre tu base de datos y ejecuta:
@@ -112,7 +133,7 @@ SET rol = 'ADMIN'
 WHERE correo = 'tu_correo@ejemplo.com';
 ```
 
-3. Cierra sesión en la web y vuelve a iniciar sesión. Ya verás habilitados todos los botones de administración y el módulo **Usuarios** en el menú lateral. A partir de aquí podrás dar rol `ADMIN`, cambiar a `EMPLEADO` o bloquear cuentas como `INACTIVO` directo desde la interfaz.
+3. Inicia sesión en la web. Verás habilitados todos los botones de administración y el módulo **Usuarios** en el menú lateral. A partir de aquí aprobarás las cuentas nuevas y podrás dar rol `ADMIN`, cambiar a `EMPLEADO` o bloquear cuentas como `INACTIVO` directo desde la interfaz.
 
 ---
 
@@ -171,8 +192,17 @@ WHERE correo = 'tu_correo@ejemplo.com';
 - En **Documentos**, al presionar **Subir Documento**, elige si el archivo pertenece a un **Inventario**, **Mantenimiento** o **Equipo Médico**. Usa los filtros dinámicos (ciudad, hospital, fecha, proveedor o `NNI`/`SN`), elige el registro en la lista, confirma los datos en la tarjeta de vista previa y arrastra tu PDF o imagen a la zona punteada.
 
 ### 6. Mi Perfil y Usuarios
-- En **Mi Perfil** cada usuario puede subir su foto local, cambiar su `username` y actualizar su contraseña.
-- En **Usuarios** (solo `ADMIN`) se pueden cambiar roles entre `EMPLEADO` y `ADMIN`, bloquear cuentas dejándolas como `INACTIVO` (mostrando confirmación inmediata y bloqueando el inicio de sesión) o eliminar usuarios.
+- En **Mi Perfil** cada usuario puede subir su foto (JPG, PNG, GIF, WEBP o BMP), cambiar su `username` y actualizar su contraseña (mínimo 8 caracteres). Al cambiar la contraseña, las sesiones abiertas en otras computadoras se cierran solas.
+- En **Usuarios** (solo `ADMIN`):
+  - **Aprobar cuentas nuevas:** cuando alguien se registra, aparece un número junto a **Usuarios** en el menú y un aviso **Por aprobar**. Las cuentas pendientes salen primero y resaltadas. Para aprobar una, cambia su rol de *Inactivo / pendiente* a **Empleado** o **Administrador**. Avísale a la persona que ya puede entrar.
+  - Cambiar roles entre `EMPLEADO` y `ADMIN`, bloquear cuentas dejándolas como `INACTIVO` (la persona queda fuera en su siguiente clic) o eliminar usuarios.
+
+### 7. Sesión y seguridad
+- La sesión dura **12 horas** (configurable con `SESION_HORAS`). Al vencer, el sistema te lleva al login con un aviso y solo tienes que volver a entrar.
+- **Cerrar sesión** la invalida también en el servidor. Úsalo siempre en computadoras compartidas.
+- Tras **5 intentos fallidos** de contraseña, ese correo queda bloqueado 15 minutos en esa computadora.
+- En **Documentos** se aceptan PDF, imágenes y documentos de Office (Word, Excel, LibreOffice, texto y CSV), de hasta 25 MB (configurable con `MAX_ARCHIVO_MB`).
+- El detalle técnico de cómo funciona está en [`docs/seguridad-y-rendimiento.md`](docs/seguridad-y-rendimiento.md).
 
 ---
 
@@ -186,3 +216,21 @@ WHERE correo = 'tu_correo@ejemplo.com';
 | No salen los correos de alertas o recuperación | Sin internet o contraseña normal de Gmail en `.env` | Verifica tu conexión y asegúrate de usar una **Contraseña de aplicación** de 16 caracteres de Google en `SMTP_PASSWORD`. |
 | Error `Este archivo CSV ya fue importado` | Protección anti-duplicados `SHA-256` | Si cancelas un inventario, la huella se libera sola. Si borraste equipos cargados por **Catálogo Directo** y necesitas resubir exactamente el mismo CSV, elimina esa entrada (o el archivo) en `archivos_subidos/.csv_importados.json`. |
 | Error al cambiar un usuario a `INACTIVO` en una BD antigua | Restricción `CHECK` antigua en `usuarios.rol` | Reinicia `uvicorn` (aplica la migración automática) o ejecuta la sección 16 de `sql/01_tablas.sql` en pgAdmin 4. |
+| Todos tienen que volver a entrar cada vez que reinicio el servidor | Falta `SIGEM_SECRET_KEY` en `.env` (la consola muestra un **AVISO**) | Genera la clave como se explica en el paso 5, pégala en `.env` y reinicia `uvicorn`. |
+| `/docs` muestra "Not Found" | La documentación está oculta en producción | Agrega `SIGEM_MODO=desarrollo` al `.env` y reinicia (solo en tu computadora de desarrollo). |
+| Una persona se registró y no puede entrar | Las cuentas nuevas quedan pendientes | Un administrador debe aprobarla en **Usuarios** cambiando su rol a **Empleado**. |
+| "Demasiados intentos fallidos" | 5 contraseñas incorrectas seguidas | Espera 15 minutos o reinicia el servidor para liberar el bloqueo. |
+| "Tipo de archivo no permitido" | Se intentó subir un formato no aceptado (por ejemplo `.svg` o `.html`) | Convierte el archivo a PDF o a una imagen JPG/PNG. |
+| Al abrir el sistema regresa al login con "Tu sesión venció" | La sesión de 12 h terminó, se cerró, se cambió la contraseña o un administrador desactivó la cuenta | Vuelve a iniciar sesión. |
+
+---
+
+## Pruebas automáticas
+
+Con el entorno virtual activo y desde la carpeta del proyecto:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Deben salir todas en `ok`. No necesitan la base de datos ni el servidor encendido.

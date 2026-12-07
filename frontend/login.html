@@ -9,7 +9,7 @@
     <link href="/app/vendor/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/app/vendor/bootstrap-icons.min.css">
     <!-- Hoja de estilos minimalista institucional -->
-    <link rel="stylesheet" href="/app/css/styles.css?v=2026-12-07-alertas">
+    <link rel="stylesheet" href="/app/css/styles.css?v=2026-12-07-sesiones">
     <style>
         #barra-tabs-acceso .activo { display: none; }
     </style>
@@ -69,7 +69,7 @@
                  ====================================================== -->
             <form id="form-registro" class="d-none">
                 <h2>Crear cuenta</h2>
-                <p class="acceso-intro">Tu cuenta inicia como empleado; un administrador puede ampliar tus permisos.</p>
+                <p class="acceso-intro">Un administrador revisará tu solicitud y te asignará un rol. Podrás entrar en cuanto la apruebe.</p>
                 <div class="row g-3 mb-3">
                     <div class="col-6">
                         <label class="form-label" for="reg-nombre1">Primer nombre</label>
@@ -99,7 +99,7 @@
                 <div class="mb-4">
                     <label class="form-label" for="reg-password">Contraseña</label>
                     <div class="password-box">
-                        <input type="password" class="form-control" id="reg-password" minlength="4" required>
+                        <input type="password" class="form-control" id="reg-password" minlength="8" required placeholder="Mínimo 8 caracteres" autocomplete="new-password">
                         <button type="button" class="btn-toggle-pass" onclick="alternarPassword('reg-password', this)" title="Mostrar u ocultar contraseña">
                             <i class="bi bi-eye"></i>
                         </button>
@@ -138,7 +138,7 @@
                     <div class="mb-4">
                         <label class="form-label" for="rec-nueva-password">Nueva contraseña</label>
                         <div class="password-box">
-                            <input type="password" class="form-control" id="rec-nueva-password" minlength="4" required>
+                            <input type="password" class="form-control" id="rec-nueva-password" minlength="8" required placeholder="Mínimo 8 caracteres" autocomplete="new-password">
                             <button type="button" class="btn-toggle-pass" onclick="alternarPassword('rec-nueva-password', this)" title="Mostrar u ocultar contraseña">
                                 <i class="bi bi-eye"></i>
                             </button>
@@ -171,12 +171,39 @@
      LÓGICA DE AUTENTICACIÓN, REGISTRO Y RECUPERACIÓN
      ========================================================== -->
 <script>
-    // Si el usuario ya tiene una sesión activa en este navegador, redirigir directo al panel principal
-    if (localStorage.getItem("usuario_imss")) {
-        window.location.href = "/app/dashboard.html";
+    const alerta = document.getElementById("alerta-login");
+
+    // Si el servidor confirma que ya hay una sesión válida, ir directo al panel.
+    // (Antes bastaba con tener datos en localStorage, aunque la sesión ya no existiera.)
+    fetch("/usuarios/sesion", { credentials: "same-origin" })
+        .then(res => res.ok ? res.json() : null)
+        .then(estado => {
+            const usuario = estado && estado.activa ? estado.usuario : null;
+            if (usuario) {
+                localStorage.setItem("usuario_imss", JSON.stringify(usuario));
+                window.location.href = "/app/dashboard.html";
+            } else {
+                localStorage.removeItem("usuario_imss");
+            }
+        })
+        .catch(() => {});
+
+    // Mensaje cuando el panel trajo aquí al usuario
+    const motivoSesion = new URLSearchParams(window.location.search).get("sesion");
+    if (motivoSesion === "vencida") {
+        setTimeout(() => mostrarAlerta("Tu sesión venció o fue cerrada. Inicia sesión de nuevo.", "warning"), 0);
+    } else if (motivoSesion === "cerrada") {
+        setTimeout(() => mostrarAlerta("Cerraste sesión correctamente.", "success"), 0);
     }
 
-    const alerta = document.getElementById("alerta-login");
+    /** Convierte la respuesta de error del servidor en un texto legible (incluye errores de validación). */
+    function textoError(data, porDefecto) {
+        if (!data || !data.detail) return porDefecto;
+        if (Array.isArray(data.detail)) {
+            return data.detail.map(d => String(d.msg || "").replace(/^Value error, /, "")).filter(Boolean).join(" ") || porDefecto;
+        }
+        return String(data.detail);
+    }
 
     // Alterna la visibilidad de cualquier campo de contraseña
     function alternarPassword(idInput, boton) {
@@ -264,7 +291,7 @@
             const data = await res.json();
 
             if (!res.ok) {
-                mostrarAlerta(data.detail || "Correo o contraseña incorrectos.", "danger");
+                mostrarAlerta(textoError(data, "Correo o contraseña incorrectos."), res.status === 403 ? "warning" : "danger");
                 btn.disabled = false;
                 btn.textContent = "Entrar";
                 return;
@@ -306,14 +333,14 @@
             const data = await res.json();
 
             if (!res.ok) {
-                mostrarAlerta(data.detail || "No se pudo crear la cuenta.", "danger");
+                mostrarAlerta(textoError(data, "No se pudo crear la cuenta."), "danger");
                 return;
             }
 
             document.getElementById("form-registro").reset();
             mostrarTab("login");
             document.getElementById("login-correo").value = datos.correo;
-            mostrarAlerta("Cuenta creada con rol EMPLEADO. Ya puedes iniciar sesión.", "success");
+            mostrarAlerta("Cuenta creada. Antes de entrar, un administrador debe aprobarla en Usuarios y permisos; avísale que ya te registraste.", "success");
         } catch (err) {
             mostrarAlerta("Error de conexión con el servidor.", "danger");
         } finally {
@@ -339,7 +366,7 @@
             const data = await res.json();
 
             if (!res.ok) {
-                mostrarAlerta(data.detail || "No se pudo enviar el código.", "danger");
+                mostrarAlerta(textoError(data, "No se pudo enviar el código."), "danger");
             } else {
                 mostrarAlerta(data.mensaje, "success");
                 document.getElementById("form-solicitar-codigo").classList.add("d-none");
@@ -376,7 +403,7 @@
             const data = await res.json();
 
             if (!res.ok) {
-                mostrarAlerta(data.detail || "Código inválido o expirado.", "danger");
+                mostrarAlerta(textoError(data, "Código inválido o expirado."), "danger");
                 return;
             }
 

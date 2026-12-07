@@ -3,8 +3,7 @@ import io
 import csv
 import json
 import hashlib
-import random
-import shutil
+import secrets
 import smtplib
 import asyncio
 from contextlib import asynccontextmanager
@@ -16,14 +15,14 @@ import bcrypt
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from dotenv import load_dotenv
-from fastapi import FastAPI, Depends, HTTPException, status, Query, UploadFile, File, Form
+from fastapi import FastAPI, Depends, HTTPException, status, Query, UploadFile, File, Form, Request, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse, RedirectResponse, StreamingResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import text, or_, cast, String
 from sqlalchemy.exc import IntegrityError
 from .database import get_db, SessionLocal, engine
-from . import models, schemas
+from . import models, schemas, seguridad
 
 # Cargar variables de entorno desde el archivo .env (credenciales DB y SMTP)
 load_dotenv()
@@ -80,6 +79,30 @@ def asegurar_restriccion_rol_usuarios() -> None:
         print(f"[Migración SIGEM] Aviso al verificar restricción de usuarios.rol: {e}")
 
 asegurar_restriccion_rol_usuarios()
+
+def asegurar_indices_rendimiento() -> None:
+    """
+    Crea (si faltan) índices para las columnas que más se consultan al filtrar documentos,
+    mantenimientos, inventarios y transferencias. Es idempotente: si ya existen no hace nada,
+    y si una tabla aún no existe solo muestra un aviso.
+    """
+    sentencias = [
+        "CREATE INDEX IF NOT EXISTS idx_mant_proveedor ON mantenimientos(id_proveedor)",
+        "CREATE INDEX IF NOT EXISTS idx_doc_equipo ON documentos(id_equipo)",
+        "CREATE INDEX IF NOT EXISTS idx_doc_mantenimiento ON documentos(id_mantenimiento)",
+        "CREATE INDEX IF NOT EXISTS idx_doc_inventario ON documentos(id_inventario)",
+        "CREATE INDEX IF NOT EXISTS idx_inv_equipo_equipo ON inventario_equipo(id_equipo)",
+        "CREATE INDEX IF NOT EXISTS idx_inv_usuario_usuario ON inventario_usuario(id_usuario)",
+        "CREATE INDEX IF NOT EXISTS idx_transf_usuario ON transferencias_equipo(id_usuario)",
+    ]
+    for sentencia in sentencias:
+        try:
+            with engine.begin() as conn:
+                conn.execute(text(sentencia))
+        except Exception as e:
+            print(f"[Migración SIGEM] Aviso al crear índice ({sentencia}): {e}")
+
+asegurar_indices_rendimiento()
 
 # ==========================================================
 # CONFIGURACIÓN DE CARPETAS Y DIRECTORIOS ESTÁTICOS
@@ -167,15 +190,49 @@ async def lifespan(app: FastAPI):
     yield
     tarea_bg.cancel()
 
+# La documentación interactiva (/docs) solo se publica con SIGEM_MODO=desarrollo en el .env.
+# En producción queda oculta para no mostrar el mapa completo de la API a toda la red.
+DOCUMENTACION_API_ACTIVA = (os.getenv("SIGEM_MODO") or "").strip().lower() == "desarrollo"
+
 app = FastAPI(
     title="API - SIGEM (Sistema Integral de Gestión de Equipo Médico)",
     description="Backend para el control de inventarios, mantenimientos, transferencias, usuarios y equipos médicos hospitalarios.",
-    version="1.4.0",
-    lifespan=lifespan
+    version="1.5.0",
+    lifespan=lifespan,
+    docs_url="/docs" if DOCUMENTACION_API_ACTIVA else None,
+    redoc_url="/redoc" if DOCUMENTACION_API_ACTIVA else None,
+    openapi_url="/openapi.json" if DOCUMENTACION_API_ACTIVA else None,
 )
 
 app.mount("/app", StaticFiles(directory="frontend"), name="frontend")
 app.mount("/archivos", StaticFiles(directory=CARPETA_DOCUMENTOS), name="archivos")
+
+# ==========================================================
+# SESIONES: TODA PETICIÓN PASA POR EL MIDDLEWARE DE app/seguridad.py
+# ==========================================================
+def consultar_usuario_para_sesion(id_usuario: int):
+    """Devuelve (rol, password_hash) del usuario o None. La usa el middleware en cada petición."""
+    db = SessionLocal()
+    try:
+        fila = db.query(models.Usuario.rol, models.Usuario.password_hash).filter(
+            models.Usuario.id_usuario == id_usuario
+        ).first()
+        return (fila[0], fila[1]) if fila else None
+    finally:
+        db.close()
+
+# Caché de 5 s para no consultar la BD varias veces cuando el panel hace peticiones simultáneas.
+cache_usuarios_sesion = seguridad.CacheUsuarios(consultar_usuario_para_sesion, segundos=5.0)
+app.add_middleware(
+    seguridad.MiddlewareSesion,
+    obtener_usuario=cache_usuarios_sesion,
+    documentacion_activa=DOCUMENTACION_API_ACTIVA,
+)
+
+# Límites de intentos (en memoria): 5 fallos de login en 15 min por equipo+correo,
+# y 3 solicitudes de código de recuperación por correo cada 15 min.
+limitador_login = seguridad.LimitadorIntentos(maximo=5, ventana_seg=900)
+limitador_codigos = seguridad.LimitadorIntentos(maximo=3, ventana_seg=900)
 
 @app.get("/", include_in_schema=False)
 def pagina_principal():
@@ -200,15 +257,88 @@ def verificar_password(password_plana: str, password_guardada: str) -> bool:
     except Exception:
         return False
 
-def verificar_es_admin(db: Session, id_admin: int) -> models.Usuario:
-    """Verifica que el ID proporcionado corresponda a un usuario con rol ADMIN activo."""
-    admin = db.query(models.Usuario).filter(models.Usuario.id_usuario == id_admin).first()
-    if not admin or admin.rol != "ADMIN":
+def obtener_usuario_sesion(db: Session) -> models.Usuario:
+    """
+    Devuelve el usuario dueño de la sesión actual (lo identifica el middleware de seguridad
+    a partir de la cookie firmada). Lanza 401 si no hay sesión válida.
+    """
+    id_sesion = seguridad.usuario_sesion_actual.get()
+    usuario = None
+    if id_sesion is not None:
+        usuario = db.query(models.Usuario).filter(models.Usuario.id_usuario == id_sesion).first()
+    if not usuario or usuario.rol not in seguridad.ROLES_CON_ACCESO:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Inicia sesión para continuar.")
+    return usuario
+
+def verificar_es_admin(db: Session, id_admin: Optional[int] = None) -> models.Usuario:
+    """
+    Verifica que quien hace la petición sea un ADMIN con sesión válida.
+
+    Antes se confiaba en el número `id_admin` que mandaba el navegador. Ahora la identidad sale
+    de la sesión firmada; `id_admin` se conserva por compatibilidad con el frontend y, si viene,
+    debe coincidir con el usuario de la sesión (si no, se rechaza: alguien intentó suplantar).
+    """
+    admin = obtener_usuario_sesion(db)
+    if admin.rol != "ADMIN":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Acción restringida: Solo un Administrador puede realizar esta operación."
         )
+    if id_admin is not None and int(id_admin) != admin.id_usuario:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="La petición no corresponde al usuario de la sesión actual."
+        )
     return admin
+
+def verificar_mismo_usuario(db: Session, id_usuario: int) -> models.Usuario:
+    """Permite la acción solo si el usuario de la sesión es el mismo dueño de la cuenta."""
+    usuario = obtener_usuario_sesion(db)
+    if usuario.id_usuario != id_usuario:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Solo puedes modificar tu propia cuenta.")
+    return usuario
+
+# Tipos de archivo aceptados. Se excluyen HTML, SVG, JS y similares porque el navegador
+# podría ejecutarlos al abrirlos desde /archivos.
+EXTENSIONES_IMAGEN = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp"}
+EXTENSIONES_DOCUMENTO = EXTENSIONES_IMAGEN | {".pdf", ".tif", ".tiff", ".doc", ".docx", ".xls", ".xlsx", ".odt", ".ods", ".txt", ".csv"}
+
+def tamano_maximo_archivo() -> int:
+    """MAX_ARCHIVO_MB en .env (25 MB por defecto)."""
+    try:
+        return max(1, int(os.getenv("MAX_ARCHIVO_MB", "25"))) * 1024 * 1024
+    except ValueError:
+        return 25 * 1024 * 1024
+
+def validar_extension_archivo(nombre: Optional[str], permitidas: set) -> str:
+    """Devuelve la extensión en minúsculas o lanza 400 si el tipo no está permitido."""
+    extension = os.path.splitext(nombre or "")[1].lower()
+    if extension not in permitidas:
+        lista = ", ".join(sorted(permitidas))
+        raise HTTPException(
+            status_code=400,
+            detail=f"Tipo de archivo no permitido ({extension or 'sin extensión'}). Formatos aceptados: {lista}."
+        )
+    return extension
+
+def guardar_archivo_con_limite(archivo: UploadFile, ruta_destino: str) -> None:
+    """Guarda el archivo por partes y lo descarta si supera el tamaño máximo."""
+    limite = tamano_maximo_archivo()
+    escrito = 0
+    with open(ruta_destino, "wb") as buffer:
+        while True:
+            bloque = archivo.file.read(1024 * 1024)
+            if not bloque:
+                break
+            escrito += len(bloque)
+            if escrito > limite:
+                buffer.close()
+                eliminar_archivo_fisico_seguro(ruta_destino)
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"El archivo supera el tamaño máximo permitido ({limite // (1024 * 1024)} MB)."
+                )
+            buffer.write(bloque)
 
 def buscar_equipo_duplicado(
     db: Session,
@@ -365,7 +495,11 @@ def probar_conexion_bd(db: Session = Depends(get_db)):
 # ==========================================================
 @app.post("/usuarios/registro", response_model=schemas.UsuarioRespuesta, status_code=status.HTTP_201_CREATED, tags=["Usuarios y Login"])
 def registrar_usuario(datos: schemas.UsuarioRegistro, db: Session = Depends(get_db)):
-    """Crea una cuenta nueva con rol EMPLEADO por defecto."""
+    """
+    Crea una cuenta nueva en estado INACTIVO (pendiente de aprobación).
+    Un Administrador debe asignarle el rol EMPLEADO o ADMIN desde "Usuarios y permisos"
+    antes de que pueda iniciar sesión.
+    """
     correo_ocupado = db.query(models.Usuario).filter(models.Usuario.correo == datos.correo).first()
     if correo_ocupado:
         raise HTTPException(status_code=400, detail="Ese correo electrónico ya está registrado.")
@@ -383,7 +517,7 @@ def registrar_usuario(datos: schemas.UsuarioRegistro, db: Session = Depends(get_
         username=datos.username,
         correo=datos.correo,
         password_hash=encriptar_password(datos.password),
-        rol="EMPLEADO"
+        rol="INACTIVO"
     )
     db.add(nuevo_usuario)
     db.commit()
@@ -391,19 +525,90 @@ def registrar_usuario(datos: schemas.UsuarioRegistro, db: Session = Depends(get_
     return nuevo_usuario
 
 @app.post("/usuarios/login", tags=["Usuarios y Login"])
-def iniciar_sesion(credenciales: schemas.UsuarioLogin, db: Session = Depends(get_db)):
-    """Valida credenciales de acceso y bloquea el paso a cuentas marcadas como INACTIVO."""
+def iniciar_sesion(
+    credenciales: schemas.UsuarioLogin,
+    request: Request,
+    response: Response,
+    db: Session = Depends(get_db)
+):
+    """
+    Valida credenciales y, si son correctas, entrega la sesión en una cookie firmada
+    (HttpOnly, SameSite=Strict). Bloquea 15 minutos tras 5 intentos fallidos.
+    """
+    ip_cliente = request.client.host if request.client else "desconocida"
+    clave_intentos = f"{ip_cliente}|{str(credenciales.correo).strip().lower()}"
+    espera = limitador_login.segundos_bloqueo(clave_intentos)
+    if espera:
+        raise HTTPException(
+            status_code=429,
+            detail=f"Demasiados intentos fallidos. Espera {max(1, espera // 60)} minuto(s) e intenta de nuevo."
+        )
+
     usuario = db.query(models.Usuario).filter(models.Usuario.correo == credenciales.correo).first()
     if not usuario or not verificar_password(credenciales.password, usuario.password_hash):
+        limitador_login.registrar_fallo(clave_intentos)
         raise HTTPException(status_code=401, detail="Correo o contraseña incorrectos.")
-    
+    limitador_login.limpiar(clave_intentos)
+
     if usuario.rol == "INACTIVO":
-        raise HTTPException(status_code=403, detail="Esta cuenta ha sido desactivada por un Administrador.")
-    
+        raise HTTPException(
+            status_code=403,
+            detail="Tu cuenta está inactiva. Si te acabas de registrar, un Administrador debe aprobarla y asignarte un rol."
+        )
+
+    # Contraseñas antiguas guardadas en texto plano se convierten a bcrypt al entrar.
+    if not (usuario.password_hash or "").startswith("$2b$"):
+        usuario.password_hash = encriptar_password(credenciales.password)
+        db.commit()
+        db.refresh(usuario)
+        cache_usuarios_sesion.olvidar(usuario.id_usuario)
+
+    token, vigencia = seguridad.crear_token_sesion(usuario.id_usuario, usuario.password_hash)
+    response.set_cookie(
+        key=seguridad.NOMBRE_COOKIE,
+        value=token,
+        max_age=vigencia,
+        httponly=True,
+        samesite="strict",
+        secure=seguridad.cookie_requiere_https(),
+        path="/",
+    )
     return {
         "mensaje": f"Bienvenido, {usuario.primernombre}",
         "usuario": schemas.UsuarioRespuesta.model_validate(usuario)
     }
+
+@app.post("/usuarios/logout", tags=["Usuarios y Login"])
+def cerrar_sesion_usuario(request: Request, response: Response):
+    """Invalida el pase de la sesión actual y borra la cookie del navegador."""
+    seguridad.revocar_token(request.cookies.get(seguridad.NOMBRE_COOKIE))
+    response.delete_cookie(
+        key=seguridad.NOMBRE_COOKIE,
+        path="/",
+        httponly=True,
+        samesite="strict",
+        secure=seguridad.cookie_requiere_https(),
+    )
+    return {"mensaje": "Sesión cerrada."}
+
+@app.get("/usuarios/sesion", tags=["Usuarios y Login"])
+def estado_de_sesion(db: Session = Depends(get_db)):
+    """
+    Ruta pública que siempre responde 200: indica si el navegador ya tiene una sesión válida.
+    La usa la pantalla de login para saltar directo al panel sin generar errores en consola.
+    """
+    id_sesion = seguridad.usuario_sesion_actual.get()
+    if id_sesion is None:
+        return {"activa": False}
+    usuario = db.query(models.Usuario).filter(models.Usuario.id_usuario == id_sesion).first()
+    if not usuario or usuario.rol not in seguridad.ROLES_CON_ACCESO:
+        return {"activa": False}
+    return {"activa": True, "usuario": schemas.UsuarioRespuesta.model_validate(usuario)}
+
+@app.get("/usuarios/yo", response_model=schemas.UsuarioRespuesta, tags=["Usuarios y Login"])
+def usuario_de_la_sesion(db: Session = Depends(get_db)):
+    """Devuelve los datos actuales del usuario de la sesión (el frontend lo usa al abrir el panel)."""
+    return obtener_usuario_sesion(db)
 
 @app.get("/usuarios/", response_model=List[schemas.UsuarioRespuesta], tags=["Usuarios y Login"])
 def listar_usuarios(db: Session = Depends(get_db)):
@@ -413,9 +618,7 @@ def listar_usuarios(db: Session = Depends(get_db)):
 @app.put("/usuarios/{id_usuario}/perfil", response_model=schemas.UsuarioRespuesta, tags=["Usuarios y Login"])
 def actualizar_perfil(id_usuario: int, datos: schemas.UsuarioActualizarPerfil, db: Session = Depends(get_db)):
     """Permite al usuario cambiar su nombre de usuario (username) o ruta de foto."""
-    usuario = db.query(models.Usuario).filter(models.Usuario.id_usuario == id_usuario).first()
-    if not usuario:
-        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+    usuario = verificar_mismo_usuario(db, id_usuario)
     if datos.username is not None:
         otro = db.query(models.Usuario).filter(
             models.Usuario.id_usuario != id_usuario,
@@ -437,29 +640,39 @@ def subir_foto_perfil(
     db: Session = Depends(get_db)
 ):
     """Guarda físicamente la foto de perfil en archivos_subidos/perfiles/ y actualiza el usuario."""
-    usuario = db.query(models.Usuario).filter(models.Usuario.id_usuario == id_usuario).first()
-    if not usuario:
-        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
-    extension = os.path.splitext(foto.filename)[1] or ".png"
+    usuario = verificar_mismo_usuario(db, id_usuario)
+    extension = validar_extension_archivo(foto.filename, EXTENSIONES_IMAGEN)
     nombre_archivo = f"avatar_usuario_{id_usuario}{extension}"
     ruta_fisica = os.path.join(CARPETA_DOCUMENTOS, "perfiles", nombre_archivo)
-    with open(ruta_fisica, "wb") as buffer:
-        shutil.copyfileobj(foto.file, buffer)
+    # Si antes tenía una foto con otra extensión, se borra para no dejar archivos huérfanos.
+    if usuario.foto_perfil and usuario.foto_perfil.startswith("/archivos/perfiles/"):
+        ruta_anterior = usuario.foto_perfil.replace("/archivos/", f"{CARPETA_DOCUMENTOS}/").split("?")[0]
+        if os.path.normpath(ruta_anterior) != os.path.normpath(ruta_fisica):
+            eliminar_archivo_fisico_seguro(ruta_anterior)
+    guardar_archivo_con_limite(foto, ruta_fisica)
     usuario.foto_perfil = f"/archivos/perfiles/{nombre_archivo}"
     db.commit()
     db.refresh(usuario)
     return usuario
 
 @app.put("/usuarios/{id_usuario}/cambiar-password", tags=["Usuarios y Login"])
-def cambiar_password(id_usuario: int, datos: schemas.UsuarioCambiarPassword, db: Session = Depends(get_db)):
-    """Actualiza la contraseña desde el perfil tras verificar la contraseña actual."""
-    usuario = db.query(models.Usuario).filter(models.Usuario.id_usuario == id_usuario).first()
-    if not usuario:
-        raise HTTPException(status_code=404, detail="Usuario no encontrado.")
+def cambiar_password(id_usuario: int, datos: schemas.UsuarioCambiarPassword, response: Response, db: Session = Depends(get_db)):
+    """
+    Actualiza la contraseña desde el perfil tras verificar la contraseña actual.
+    Las demás sesiones abiertas de esa cuenta (otras computadoras) se cierran solas porque
+    su pase lleva la huella de la contraseña anterior; aquí se entrega un pase nuevo.
+    """
+    usuario = verificar_mismo_usuario(db, id_usuario)
     if not verificar_password(datos.password_actual, usuario.password_hash):
         raise HTTPException(status_code=400, detail="La contraseña actual es incorrecta.")
     usuario.password_hash = encriptar_password(datos.password_nueva)
     db.commit()
+    cache_usuarios_sesion.olvidar(usuario.id_usuario)
+    token, vigencia = seguridad.crear_token_sesion(usuario.id_usuario, usuario.password_hash)
+    response.set_cookie(
+        key=seguridad.NOMBRE_COOKIE, value=token, max_age=vigencia, httponly=True,
+        samesite="strict", secure=seguridad.cookie_requiere_https(), path="/",
+    )
     return {"mensaje": "Contraseña actualizada exitosamente."}
 
 @app.put("/usuarios/{id_usuario_objetivo}/hacer-admin", response_model=schemas.UsuarioRespuesta, tags=["Usuarios y Login"])
@@ -478,6 +691,7 @@ def convertir_en_administrador(
     usuario_objetivo.rol = "ADMIN"
     db.commit()
     db.refresh(usuario_objetivo)
+    cache_usuarios_sesion.olvidar(id_usuario_objetivo)
     return usuario_objetivo
 
 @app.put("/usuarios/{id_usuario_objetivo}/cambiar-rol", response_model=schemas.UsuarioRespuesta, tags=["Usuarios y Login"])
@@ -507,6 +721,8 @@ def cambiar_rol_o_estado_usuario(
             detail=f"PostgreSQL rechazó el cambio de rol a '{nuevo_rol}'. Verifica la restricción CHECK de la columna usuarios.rol ({str(e.orig)})."
         )
     db.refresh(usuario_objetivo)
+    # Si se desactivó, su sesión se corta en su siguiente clic (sin esperar a que venza).
+    cache_usuarios_sesion.olvidar(id_usuario_objetivo)
     return usuario_objetivo
 
 @app.delete("/usuarios/{id_usuario_objetivo}", tags=["Usuarios y Login"])
@@ -537,6 +753,7 @@ def eliminar_usuario(
     nombre_borrado = f"{usuario_objetivo.primernombre} {usuario_objetivo.primerapellido}"
     db.delete(usuario_objetivo)
     db.commit()
+    cache_usuarios_sesion.olvidar(id_usuario_objetivo)
     return {"mensaje": f"El usuario '{nombre_borrado}' fue eliminado permanentemente del sistema."}
 
 codigos_recuperacion = {}
@@ -549,17 +766,23 @@ def solicitar_codigo_recuperacion(datos: schemas.RecuperarPasswordSolicitud, db:
         raise HTTPException(status_code=404, detail="No existe ninguna cuenta registrada con ese correo electrónico.")
     
     if usuario.rol == "INACTIVO":
-        raise HTTPException(status_code=403, detail="Esta cuenta está desactivada. Contacta a un Administrador.")
+        raise HTTPException(status_code=403, detail="Esta cuenta está inactiva o pendiente de aprobación. Contacta a un Administrador.")
+    clave_envios = str(usuario.correo).lower()
+    if limitador_codigos.segundos_bloqueo(clave_envios):
+        raise HTTPException(status_code=429, detail="Ya se enviaron varios códigos a este correo. Espera 15 minutos antes de pedir otro.")
+    limitador_codigos.registrar_fallo(clave_envios)
     smtp_server = os.getenv("SMTP_SERVER", "smtp.gmail.com")
     smtp_port = int(os.getenv("SMTP_PORT", "587"))
     smtp_user = os.getenv("SMTP_USER")
     smtp_password = os.getenv("SMTP_PASSWORD")
     if not smtp_user or not smtp_password or "tu_correo" in smtp_user:
         raise HTTPException(status_code=400, detail="El servidor aún no tiene configurado SMTP_USER y SMTP_PASSWORD en .env.")
-    codigo = f"{random.randint(100000, 999999)}"
+    # secrets (no random): el código debe ser impredecible.
+    codigo = f"{secrets.randbelow(900000) + 100000}"
     codigos_recuperacion[usuario.correo] = {
         "codigo": codigo,
-        "expira": datetime.now() + timedelta(minutes=15)
+        "expira": datetime.now() + timedelta(minutes=15),
+        "intentos": 0
     }
     cuerpo_html = f"""
     <html>
@@ -610,7 +833,12 @@ def confirmar_recuperacion_password(datos: schemas.RecuperarPasswordConfirmacion
     if datetime.now() > registro["expira"]:
         del codigos_recuperacion[datos.correo]
         raise HTTPException(status_code=400, detail="El código ha expirado. Solicita uno nuevo.")
-    if datos.codigo.strip() != registro["codigo"]:
+    if not secrets.compare_digest(datos.codigo.strip(), registro["codigo"]):
+        # Máximo 5 intentos por código: evita adivinarlo probando combinaciones.
+        registro["intentos"] = registro.get("intentos", 0) + 1
+        if registro["intentos"] >= 5:
+            del codigos_recuperacion[datos.correo]
+            raise HTTPException(status_code=400, detail="Demasiados intentos con un código incorrecto. Solicita un código nuevo.")
         raise HTTPException(status_code=400, detail="El código ingresado es incorrecto.")
     usuario = db.query(models.Usuario).filter(models.Usuario.correo == datos.correo).first()
     if not usuario:
@@ -620,6 +848,7 @@ def confirmar_recuperacion_password(datos: schemas.RecuperarPasswordConfirmacion
         raise HTTPException(status_code=403, detail="Esta cuenta está desactivada. Contacta a un Administrador.")
     usuario.password_hash = encriptar_password(datos.nueva_password)
     db.commit()
+    cache_usuarios_sesion.olvidar(usuario.id_usuario)
     del codigos_recuperacion[datos.correo]
     return {"mensaje": "Contraseña restablecida con éxito. Ya puedes iniciar sesión."}
 
@@ -1042,7 +1271,8 @@ def transferir_equipo_hospital(
     if not hospital_destino:
         raise HTTPException(status_code=404, detail="El hospital destino seleccionado no existe.")
 
-    id_usr_registro = datos.id_usuario or id_admin
+    # Se registra al administrador de la sesión, no un id enviado por el navegador.
+    id_usr_registro = admin.id_usuario
     nueva_transferencia = models.TransferenciaEquipo(
         id_equipo=id_equipo,
         id_hospital_origen=equipo.id_hospital,
@@ -1510,11 +1740,11 @@ def subir_documento(
             status_code=400, 
             detail="Debes asociar el documento a UNA SOLA entidad (equipo, mantenimiento o inventario)."
         )
+    validar_extension_archivo(archivo.filename, EXTENSIONES_DOCUMENTO)
     nombre_limpio = os.path.basename(archivo.filename or "documento.pdf")
-    nombre_unico = f"{int(datetime.now().timestamp())}_{nombre_limpio}"
+    nombre_unico = f"{int(datetime.now().timestamp())}_{secrets.token_hex(3)}_{nombre_limpio}"
     ruta_guardado = os.path.join(CARPETA_DOCUMENTOS, nombre_unico)
-    with open(ruta_guardado, "wb") as buffer:
-        shutil.copyfileobj(archivo.file, buffer)
+    guardar_archivo_con_limite(archivo, ruta_guardado)
     nuevo_doc = models.Documento(
         nombredocumento=nombre_documento,
         rutaarchivo=ruta_guardado,
@@ -1557,12 +1787,13 @@ def actualizar_o_reemplazar_documento(
     doc.id_mantenimiento = id_mantenimiento
     doc.id_inventario = id_inventario
     if archivo and archivo.filename:
-        eliminar_archivo_fisico_seguro(doc.rutaarchivo)
+        validar_extension_archivo(archivo.filename, EXTENSIONES_DOCUMENTO)
         nombre_limpio = os.path.basename(archivo.filename)
-        nombre_unico = f"{int(datetime.now().timestamp())}_{nombre_limpio}"
+        nombre_unico = f"{int(datetime.now().timestamp())}_{secrets.token_hex(3)}_{nombre_limpio}"
         nueva_ruta = os.path.join(CARPETA_DOCUMENTOS, nombre_unico)
-        with open(nueva_ruta, "wb") as buffer:
-            shutil.copyfileobj(archivo.file, buffer)
+        # Primero se guarda el nuevo; solo si salió bien se borra el anterior.
+        guardar_archivo_con_limite(archivo, nueva_ruta)
+        eliminar_archivo_fisico_seguro(doc.rutaarchivo)
         doc.rutaarchivo = nueva_ruta
     db.commit()
     db.refresh(doc)
@@ -2070,15 +2301,16 @@ def procesar_envio_correo_alertas_hitos(db: Session) -> tuple[bool, str]:
 
 @app.post("/alertas/auto-notificar-diario", tags=["Alertas"])
 def verificar_y_enviar_alertas_hitos(
-    id_usuario: int = Query(...),
+    id_usuario: Optional[int] = Query(None, description="Obsoleto: el usuario se toma de la sesión"),
     db: Session = Depends(get_db)
 ):
     """
     Invocado al abrir o actualizar el panel web: revisa si existen nuevos hitos
     de <= 7 días o vencimientos sin notificar y dispara el correo único correspondiente.
+    Solo un ADMIN con sesión dispara el envío.
     """
-    usuario = db.query(models.Usuario).filter(models.Usuario.id_usuario == id_usuario).first()
-    if not usuario or usuario.rol != "ADMIN":
+    usuario = obtener_usuario_sesion(db)
+    if usuario.rol != "ADMIN":
         return {"enviado": False, "detalle": "Modo consulta (Empleado)."}
     exito, detalle = procesar_envio_correo_alertas_hitos(db)
     if exito:

@@ -20,8 +20,44 @@ class HospitalRespuesta(HospitalCrear):
 # ==========================================================
 # 2. MOLDES PARA USUARIOS, PERFIL Y RECUPERACIÓN DE ACCESO
 # ==========================================================
+# Reglas de captura. Además de mantener datos limpios, impiden que alguien se registre con un
+# "nombre" que contenga código HTML/JavaScript y que se ejecute al mostrarse en el panel.
+PATRON_NOMBRE_PERSONA = re.compile(r"^[A-Za-zÀ-ÖØ-öø-ÿ]+(?:[ .-][A-Za-zÀ-ÖØ-öø-ÿ]+)*\.?$")
+PATRON_USERNAME = re.compile(r"^[A-Za-z0-9_.-]{3,50}$")
+LONGITUD_MINIMA_PASSWORD = 8
+
+def _validar_nombre_persona(valor: Optional[str], campo: str, maximo: int, obligatorio: bool) -> Optional[str]:
+    texto = " ".join((valor or "").split())
+    if not texto:
+        if obligatorio:
+            raise ValueError(f"El {campo} es obligatorio.")
+        return None
+    if len(texto) > maximo:
+        raise ValueError(f"El {campo} admite máximo {maximo} caracteres.")
+    if not PATRON_NOMBRE_PERSONA.match(texto):
+        raise ValueError(f"El {campo} solo puede contener letras, espacios, guiones o puntos.")
+    return texto
+
+def _validar_username(valor: Optional[str]) -> Optional[str]:
+    texto = (valor or "").strip()
+    if not texto:
+        return None
+    if not PATRON_USERNAME.match(texto):
+        raise ValueError("El nombre de usuario debe tener de 3 a 50 caracteres: letras sin acento, números, punto, guion o guion bajo.")
+    return texto
+
+def _validar_password_nueva(valor: str) -> str:
+    if len(valor or "") < LONGITUD_MINIMA_PASSWORD:
+        raise ValueError(f"La contraseña debe tener al menos {LONGITUD_MINIMA_PASSWORD} caracteres.")
+    if len(valor) > 128:
+        raise ValueError("La contraseña admite máximo 128 caracteres.")
+    return valor
+
 class UsuarioRegistro(BaseModel):
-    """Formulario para registrar una cuenta nueva (inicia siempre con rol EMPLEADO)."""
+    """
+    Formulario para registrar una cuenta nueva. La cuenta se crea INACTIVA (pendiente) y un
+    Administrador debe asignarle un rol antes de que pueda entrar.
+    """
     primernombre: str
     segundonombre: Optional[str] = None
     primerapellido: str
@@ -29,6 +65,30 @@ class UsuarioRegistro(BaseModel):
     username: Optional[str] = None
     correo: EmailStr
     password: str
+
+    @field_validator("primernombre")
+    @classmethod
+    def validar_primernombre(cls, v): return _validar_nombre_persona(v, "primer nombre", 20, True)
+
+    @field_validator("segundonombre")
+    @classmethod
+    def validar_segundonombre(cls, v): return _validar_nombre_persona(v, "segundo nombre", 20, False)
+
+    @field_validator("primerapellido")
+    @classmethod
+    def validar_primerapellido(cls, v): return _validar_nombre_persona(v, "primer apellido", 30, True)
+
+    @field_validator("segundoapellido")
+    @classmethod
+    def validar_segundoapellido(cls, v): return _validar_nombre_persona(v, "segundo apellido", 30, False)
+
+    @field_validator("username")
+    @classmethod
+    def validar_username(cls, v): return _validar_username(v)
+
+    @field_validator("password")
+    @classmethod
+    def validar_password(cls, v): return _validar_password_nueva(v)
 
 class UsuarioLogin(BaseModel):
     """Credenciales requeridas para iniciar sesión."""
@@ -40,10 +100,29 @@ class UsuarioActualizarPerfil(BaseModel):
     username: Optional[str] = None
     foto_perfil: Optional[str] = None
 
+    @field_validator("username")
+    @classmethod
+    def validar_username(cls, v): return _validar_username(v)
+
+    @field_validator("foto_perfil")
+    @classmethod
+    def validar_foto(cls, v):
+        # Solo se aceptan rutas de fotos subidas por el propio sistema.
+        if v is None or v == "":
+            return v
+        ruta = str(v).split("?")[0]
+        if not re.match(r"^/archivos/perfiles/avatar_usuario_\d+\.[a-z]{3,4}$", ruta):
+            raise ValueError("Ruta de foto de perfil no válida.")
+        return ruta
+
 class UsuarioCambiarPassword(BaseModel):
     """Formulario para actualizar la contraseña estando con sesión iniciada."""
     password_actual: str
     password_nueva: str
+
+    @field_validator("password_nueva")
+    @classmethod
+    def validar_password_nueva(cls, v): return _validar_password_nueva(v)
 
 class RecuperarPasswordSolicitud(BaseModel):
     """Paso 1 de recuperación: correo al que se enviará el código OTP de 6 dígitos."""
@@ -54,6 +133,10 @@ class RecuperarPasswordConfirmacion(BaseModel):
     correo: EmailStr
     codigo: str
     nueva_password: str
+
+    @field_validator("nueva_password")
+    @classmethod
+    def validar_nueva_password(cls, v): return _validar_password_nueva(v)
 
 class UsuarioRespuesta(BaseModel):
     """Datos públicos del usuario devueltos al frontend (omite password_hash por seguridad)."""
