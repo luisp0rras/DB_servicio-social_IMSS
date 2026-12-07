@@ -9,7 +9,7 @@
     <link href="/app/vendor/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/app/vendor/bootstrap-icons.min.css">
     <!-- Hoja de estilos minimalista institucional -->
-    <link rel="stylesheet" href="/app/css/styles.css?v=2026-12-rediseno">
+    <link rel="stylesheet" href="/app/css/styles.css?v=2026-12-07-alertas">
 </head>
 <body>
     <!-- Fondo semitransparente al abrir menú en pantallas pequeñas -->
@@ -385,7 +385,7 @@
                                         <th>Equipo</th>
                                         <th>NNI / SN</th>
                                         <th>Tipo</th>
-                                        <th>Próxima Fecha</th>
+                                        <th>Próxima fecha</th>
                                         <th>Días</th>
                                         <th>Estado</th>
                                     </tr>
@@ -652,7 +652,15 @@
                     </button>
                 </div>
             </div>
-            <div class="card-clean">
+            <!-- Aviso visible cuando la tabla está limitada al equipo de una alerta -->
+            <div id="aviso-enfoque-equipos" class="aviso-enfoque d-none" role="status">
+                <div class="aviso-enfoque-texto">
+                    <span class="aviso-enfoque-etiqueta">Desde alertas</span>
+                    <span id="aviso-enfoque-equipos-texto"></span>
+                </div>
+                <button type="button" class="btn btn-secundario btn-sm" onclick="quitarEnfoqueEquipos()">Ver todos los equipos</button>
+            </div>
+            <div class="card-clean" id="filtros-catalogo-equipos">
                 <div class="row g-2 align-items-end">
                     <div class="col-md-3">
                         <label class="form-label small text-muted">Buscar por nombre, NNI o SN</label>
@@ -755,6 +763,14 @@
                 </button>
             </div>
             <!-- El formulario de Nuevo Mantenimiento ahora se abre en el Modal #modalCrearMantenimiento -->
+            <!-- Aviso visible cuando la tabla está limitada al equipo de una alerta -->
+            <div id="aviso-enfoque-mantenimientos" class="aviso-enfoque d-none" role="status">
+                <div class="aviso-enfoque-texto">
+                    <span class="aviso-enfoque-etiqueta">Desde alertas</span>
+                    <span id="aviso-enfoque-mantenimientos-texto"></span>
+                </div>
+                <button type="button" class="btn btn-secundario btn-sm" onclick="quitarEnfoqueMantenimientos()">Ver todos los mantenimientos</button>
+            </div>
             <div class="card-clean">
                 <div class="table-responsive">
                     <table class="table-clean">
@@ -765,7 +781,7 @@
                                 <th>Proveedor</th>
                                 <th>Tipo</th>
                                 <th>Fecha</th>
-                                <th>Próxima Fecha</th>
+                                <th>Próxima fecha</th>
                                 <th>Observaciones</th>
                                 <th class="solo-admin d-none">Acciones</th>
                             </tr>
@@ -1492,7 +1508,7 @@
                                             <th>Tipo</th>
                                             <th>Proveedor</th>
                                             <th>Fecha</th>
-                                            <th>Próxima Fecha</th>
+                                            <th>Próxima fecha</th>
                                             <th>Observaciones</th>
                                         </tr>
                                     </thead>
@@ -2627,7 +2643,19 @@
             irAlInicio();
         }
 
-        function cambiarVista(idVista, botonPresionado) {
+        /**
+         * Muestra una vista del panel.
+         * @param {string} idVista - id de la <section> a mostrar.
+         * @param {HTMLElement} botonPresionado - botón del menú lateral que se marcará como activo.
+         * @param {{conservarEnfoque?: boolean}} opciones - con conservarEnfoque=true se respeta el
+         *        filtro puesto desde una alerta (ver irAAlerta). Cualquier otro acceso, como el
+         *        menú lateral, vuelve a mostrar la lista completa.
+         */
+        function cambiarVista(idVista, botonPresionado, opciones = {}) {
+            if (!opciones.conservarEnfoque) {
+                enfoqueEquiposAlerta = null;
+                enfoqueMantenimientosAlerta = null;
+            }
             document.querySelectorAll(".vista-panel").forEach(sec => sec.classList.add("d-none"));
             document.getElementById(idVista).classList.remove("d-none");
             document.querySelectorAll(".nav-item-btn").forEach(btn => btn.classList.remove("activo"));
@@ -2800,7 +2828,12 @@
                     meta: `${mapaHospitales[g.id_hospital] || 'Hospital #' + g.id_hospital} • ${codigoTexto}`,
                     leida: vistas.has(uid),
                     destinoVista: "vista-equipos",
-                    indexNav: 2
+                    indexNav: 2,
+                    idEquipo: g.id_equipo,
+                    etiquetaEquipo: `${g.nombre_equipo || `Equipo #${g.id_equipo}`} · ${codigoTexto}`,
+                    detalleEnfoque: esCritica
+                        ? `garantía vencida el ${g.fecha_expiracion}`
+                        : `garantía vence el ${g.fecha_expiracion}`
                 });
             });
 
@@ -2825,7 +2858,11 @@
                     meta: `${codigoTexto} • Orden #${m.id_mantenimiento}`,
                     leida: vistas.has(uid),
                     destinoVista: "vista-mantenimientos",
-                    indexNav: 3
+                    indexNav: 3,
+                    idEquipo: m.id_equipo,
+                    idMantenimiento: m.id_mantenimiento,
+                    etiquetaEquipo: `${nombreLimpio} · ${codigoTexto}`,
+                    detalleEnfoque: `orden #${m.id_mantenimiento} resaltada`
                 });
             });
 
@@ -2842,7 +2879,17 @@
             renderizarCampanitaNotificaciones();
         }
 
-        function marcarNotificacionComoLeida(uid, destinoVista, indexNav) {
+        /**
+         * Se ejecuta al hacer clic en una alerta (campana o "Agenda de alertas").
+         * 1. La marca como vista.
+         * 2. Abre la vista correspondiente ya filtrada:
+         *    - Garantía      -> Equipos médicos, mostrando solo ese equipo.
+         *    - Mantenimiento -> Mantenimientos, con el historial de ese equipo y la orden resaltada.
+         */
+        function marcarNotificacionComoLeida(uid) {
+            const item = listaNotificacionesGlobal.find(it => it.uid === uid);
+            if (!item) return;
+
             const vistas = obtenerSetNotificacionesVistas();
             vistas.add(uid);
             guardarSetNotificacionesVistas(vistas);
@@ -2851,13 +2898,65 @@
                 it.uid === uid ? { ...it, leida: true } : it
             );
             renderizarCampanitaNotificaciones();
+            renderizarAgendaAlertasInicio();
 
-            // Navegar a la vista correspondiente y cerrar panel
             document.getElementById("notif-bell-wrapper").classList.remove("abierto");
+            irAAlerta(item);
+        }
+
+        // Filtro temporal puesto desde una alerta. null = lista completa.
+        // Equipos:        { idEquipo, etiqueta, detalle }
+        // Mantenimientos: { idEquipo, idMantenimiento, etiqueta, detalle }
+        let enfoqueEquiposAlerta = null;
+        let enfoqueMantenimientosAlerta = null;
+
+        function irAAlerta(item) {
             const botonesNav = document.querySelectorAll(".nav-menu .nav-item-btn");
-            if (botonesNav[indexNav]) {
-                cambiarVista(destinoVista, botonesNav[indexNav]);
+            const etiqueta = item.etiquetaEquipo || item.titulo;
+
+            if (item.categoria === "garantias" && item.idEquipo) {
+                // Los filtros normales se vacían para que no oculten el equipo buscado.
+                limpiarCamposFiltroEquipos();
+                enfoqueEquiposAlerta = { idEquipo: item.idEquipo, etiqueta, detalle: item.detalleEnfoque };
+                cambiarVista("vista-equipos", botonesNav[2], { conservarEnfoque: true });
+                return;
             }
+            if (item.categoria === "mantenimientos" && item.idEquipo) {
+                enfoqueMantenimientosAlerta = {
+                    idEquipo: item.idEquipo,
+                    idMantenimiento: item.idMantenimiento,
+                    etiqueta,
+                    detalle: item.detalleEnfoque
+                };
+                cambiarVista("vista-mantenimientos", botonesNav[3], { conservarEnfoque: true });
+                return;
+            }
+            // Respaldo: si la alerta no trae el id del equipo, solo se abre la vista.
+            if (botonesNav[item.indexNav]) cambiarVista(item.destinoVista, botonesNav[item.indexNav]);
+        }
+
+        /** Muestra u oculta el aviso "Desde alertas" de una vista. */
+        function actualizarAvisoEnfoque(idAviso, enfoque) {
+            const aviso = document.getElementById(idAviso);
+            if (!aviso) return;
+            if (!enfoque) {
+                aviso.classList.add("d-none");
+                return;
+            }
+            // textContent (no innerHTML): el nombre del equipo viene de la base de datos.
+            document.getElementById(`${idAviso}-texto`).textContent =
+                `Mostrando ${enfoque.etiqueta}${enfoque.detalle ? " — " + enfoque.detalle : ""}.`;
+            aviso.classList.remove("d-none");
+        }
+
+        function quitarEnfoqueEquipos() {
+            enfoqueEquiposAlerta = null;
+            cargarEquiposFiltrados();
+        }
+
+        function quitarEnfoqueMantenimientos() {
+            enfoqueMantenimientosAlerta = null;
+            cargarMantenimientos();
         }
 
         function marcarTodasNotificacionesLeidas() {
@@ -2911,7 +3010,7 @@
 
                 return `
                     <div class="notif-item-card ${!item.leida ? 'no-leida' : ''}" 
-                         onclick="marcarNotificacionComoLeida('${item.uid}', '${item.destinoVista}', ${item.indexNav})">
+                         onclick="marcarNotificacionComoLeida('${item.uid}')" title="Abrir ${item.categoria === 'garantias' ? 'el equipo' : 'el mantenimiento'}">
                         <div class="notif-item-avatar ${claseAvatar}">
                             <i class="bi ${icono}"></i>
                         </div>
@@ -2951,6 +3050,16 @@
                 if (btn) btn.disabled = false;
             }
         }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const filtros = document.getElementById("filtros-catalogo-equipos");
+            if (!filtros) return;
+            const soltarEnfoque = (e) => {
+                if (enfoqueEquiposAlerta && e.target.matches("input, select")) enfoqueEquiposAlerta = null;
+            };
+            filtros.addEventListener("input", soltarEnfoque, true);
+            filtros.addEventListener("change", soltarEnfoque, true);
+        });
 
         function ejecutarBusquedaGlobal() {
             const input = document.getElementById("buscador-global-sigem");
@@ -3138,7 +3247,7 @@
 
                 return `
                     <div class="alert-feed-item ${claseBorde}"
-                         onclick="marcarNotificacionComoLeida('${item.uid}', '${item.destinoVista}', ${item.indexNav})">
+                         onclick="marcarNotificacionComoLeida('${item.uid}')" title="Abrir ${item.categoria === 'garantias' ? 'el equipo' : 'el mantenimiento'}">
                         <div class="alert-feed-top">
                             <div class="alert-feed-title text-truncate" title="${item.titulo}">${item.titulo}</div>
                             ${badgeTiempo}
@@ -3769,10 +3878,19 @@
             if (anio) params.append("anio_adquisicion", anio);
             if (gar) params.append("garantia", gar);
             if (est) params.append("estatusfuncional", est);
+            if (enfoqueEquiposAlerta) params.append("id_equipo", enfoqueEquiposAlerta.idEquipo);
             return params;
         }
 
+        /** Vacía los campos de filtro sin recargar la tabla. */
+        function limpiarCamposFiltroEquipos() {
+            ["filtro-eq-texto", "filtro-eq-inventario", "filtro-eq-hospital", "filtro-eq-proveedor", "filtro-eq-area",
+             "filtro-eq-marca", "filtro-eq-anio", "filtro-eq-garantia", "filtro-eq-estatus"]
+                .forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+        }
+
         function limpiarFiltrosEquipos() {
+            enfoqueEquiposAlerta = null;
             document.getElementById("filtro-eq-texto").value = "";
             document.getElementById("filtro-eq-inventario").value = "";
             document.getElementById("filtro-eq-hospital").value = "";
@@ -3788,6 +3906,7 @@
         async function cargarEquiposFiltrados() {
             const tbody = document.getElementById("tabla-catalogo-equipos");
             const esAdmin = usuarioActual.rol === "ADMIN";
+            actualizarAvisoEnfoque("aviso-enfoque-equipos", enfoqueEquiposAlerta);
             try {
                 const params = obtenerParametrosFiltroEquipos();
                 const res = await fetch(`/equipos/?${params.toString()}`);
@@ -3795,7 +3914,9 @@
                 listaEquiposActuales = Array.isArray(equipos) ? equipos : [];
                 document.getElementById("contador-equipos-filtrados").textContent = `${listaEquiposActuales.length} ${(listaEquiposActuales.length) === 1 ? "equipo" : "equipos"}`;
                 if (listaEquiposActuales.length === 0) {
-                    tbody.innerHTML = `<tr><td colspan="9" class="text-center text-muted py-3">Sin resultados para los filtros seleccionados.</td></tr>`;
+                    tbody.innerHTML = enfoqueEquiposAlerta
+                        ? `<tr><td colspan="9" class="text-center text-muted py-3">El equipo de esta alerta ya no existe en el catálogo.</td></tr>`
+                        : `<tr><td colspan="9" class="text-center text-muted py-3">Sin resultados para los filtros seleccionados.</td></tr>`;
                     return;
                 }
                 tbody.innerHTML = listaEquiposActuales.map(eq => {
@@ -4637,13 +4758,15 @@
         
         async function cargarMantenimientos() {
             await cargarCatalogosBase();
-            const res = await fetch("/mantenimientos/");
+            const enfoque = enfoqueMantenimientosAlerta;
+            actualizarAvisoEnfoque("aviso-enfoque-mantenimientos", enfoque);
+            const res = await fetch(enfoque ? `/mantenimientos/?id_equipo=${enfoque.idEquipo}` : "/mantenimientos/");
             const lista = await res.json();
             listaMantenimientosActuales = Array.isArray(lista) ? lista : [];
             const esAdmin = usuarioActual.rol === "ADMIN";
             const numCols = esAdmin ? 8 : 7;
             document.getElementById("tabla-lista-mantenimientos").innerHTML = listaMantenimientosActuales.length === 0 
-                ? `<tr><td colspan="${numCols}" class="text-center text-muted py-3">Sin mantenimientos registrados.</td></tr>` 
+                ? `<tr><td colspan="${numCols}" class="text-center text-muted py-3">${enfoque ? "Este equipo ya no tiene mantenimientos registrados." : "Sin mantenimientos registrados."}</td></tr>` 
                 : listaMantenimientosActuales.map(m => {
                     const colAccion = esAdmin
                         ? `<td>
@@ -4663,7 +4786,8 @@
                     const celdaEquipo = partesEq
                         ? `<span class="celda-principal fw-medium">${partesEq[1]}</span><span class="celda-secundaria">${partesEq[2]}</span>`
                         : `<span class="celda-principal fw-medium">${etiquetaEq}</span>`;
-                    return `<tr>
+                    const esFilaEnfocada = enfoque && m.id_mantenimiento === enfoque.idMantenimiento;
+                    return `<tr id="fila-mant-${m.id_mantenimiento}" class="${esFilaEnfocada ? 'fila-enfocada' : ''}">
                         <td class="text-muted">#${m.id_mantenimiento}</td>
                         <td>${celdaEquipo}</td>
                         <td>${textoProv}</td>
@@ -4674,6 +4798,12 @@
                         ${colAccion}
                     </tr>`;
                 }).join("");
+
+            // Llevar a la vista la orden que originó la alerta
+            if (enfoque) {
+                const fila = document.getElementById(`fila-mant-${enfoque.idMantenimiento}`);
+                if (fila) fila.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
         }
         document.getElementById("form-registrar-mant").addEventListener("submit", async (e) => {
             e.preventDefault();

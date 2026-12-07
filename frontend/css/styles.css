@@ -2100,3 +2100,54 @@ code,
 .card-clean:has(> .table-scroll-cmms:first-child) {
     overflow: hidden;
 }
+
+/* ==========================================================
+   ENFOQUE DESDE ALERTAS
+   Aviso sobre la tabla cuando una alerta limita la lista a un equipo,
+   y resaltado de la orden de mantenimiento que originó la alerta.
+   ========================================================== */
+.aviso-enfoque {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 0.65rem 0.9rem 0.65rem 1rem;
+    margin-bottom: 1rem;
+    background-color: var(--verde-suave);
+    border: 1px solid #CFDDD8;
+    border-radius: var(--radio);
+    font-size: 0.86rem;
+    color: var(--texto-principal);
+}
+
+.aviso-enfoque-texto {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 10px;
+    min-width: 0;
+}
+
+.aviso-enfoque-etiqueta {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--verde-acento);
+}
+
+.table-clean tbody tr.fila-enfocada,
+.table-clean tbody tr.fila-enfocada:hover {
+    background-color: var(--dorado-suave);
+}
+
+.table-clean tbody tr.fila-enfocada td:first-child {
+    box-shadow: inset 3px 0 0 var(--dorado-sutil);
+}
+
+/* Las alertas son clicables: indicarlo también con el teclado/cursor */
+.alert-feed-item,
+.notif-item-card {
+    cursor: pointer;
+}

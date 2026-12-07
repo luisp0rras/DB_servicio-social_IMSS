@@ -888,10 +888,17 @@ def construir_consulta_equipos(
     anio_adquisicion: Optional[str] = None,
     garantia: Optional[bool] = None,
     estatusfuncional: Optional[str] = None,
-    buscar_texto: Optional[str] = None
+    buscar_texto: Optional[str] = None,
+    id_equipo: Optional[int] = None
 ):
-    """Aplica los filtros combinados tanto para la tabla en pantalla como para el reporte Excel."""
+    """Aplica los filtros combinados tanto para la tabla en pantalla como para el reporte Excel.
+
+    `id_equipo` limita el resultado a un equipo exacto. Lo usa el panel cuando se abre una
+    alerta de garantía, para mostrar ese equipo sin depender de una búsqueda por texto.
+    """
     consulta = db.query(models.Equipo)
+    if id_equipo is not None:
+        consulta = consulta.filter(models.Equipo.id_equipo == id_equipo)
     if id_inventario is not None:
         consulta = consulta.join(
             models.InventarioEquipo,
@@ -947,11 +954,13 @@ def filtrar_equipos(
     garantia: Optional[bool] = Query(None),
     estatusfuncional: Optional[str] = Query(None),
     buscar_texto: Optional[str] = Query(None),
+    id_equipo: Optional[int] = Query(None, description="Limita el resultado a un equipo exacto (usado al abrir una alerta)"),
     db: Session = Depends(get_db)
 ):
     """Endpoint de consulta filtrada en tiempo real para el catálogo de equipos médicos."""
     return construir_consulta_equipos(
-        db, id_hospital, id_inventario, id_proveedor, area, marca, anio_adquisicion, garantia, estatusfuncional, buscar_texto
+        db, id_hospital, id_inventario, id_proveedor, area, marca, anio_adquisicion, garantia, estatusfuncional, buscar_texto,
+        id_equipo=id_equipo
     )
 
 @app.post("/equipos/", response_model=schemas.EquipoRespuesta, status_code=status.HTTP_201_CREATED, tags=["Equipos"])
@@ -1113,11 +1122,13 @@ def exportar_equipos_excel(
     garantia: Optional[bool] = Query(None),
     estatusfuncional: Optional[str] = Query(None),
     buscar_texto: Optional[str] = Query(None),
+    id_equipo: Optional[int] = Query(None, description="Limita el reporte a un equipo exacto"),
     db: Session = Depends(get_db)
 ):
     """Genera un archivo Excel (.xlsx) con diseño institucional IMSS según los filtros activos."""
     equipos = construir_consulta_equipos(
-        db, id_hospital, id_inventario, id_proveedor, area, marca, anio_adquisicion, garantia, estatusfuncional, buscar_texto
+        db, id_hospital, id_inventario, id_proveedor, area, marca, anio_adquisicion, garantia, estatusfuncional, buscar_texto,
+        id_equipo=id_equipo
     )
     hospitales = {h.id_hospital: f"{h.nombre} ({h.ciudad})" for h in db.query(models.Hospital).all()}
     proveedores = {p.id_proveedor: p.nombre_proveedor for p in db.query(models.Proveedor).all()}

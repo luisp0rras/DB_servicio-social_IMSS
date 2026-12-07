@@ -125,6 +125,11 @@ WHERE correo = 'tu_correo@ejemplo.com';
   - **Fuera de Servicio:** Muestra en rojo los equipos confirmados como `Fuera de servicio/Inactivo` y en una etiqueta ámbar los que están en `Sin información` (pendientes de clasificación). Puedes hacer clic en el **recuadro** para ver ambos grupos juntos, en el **número rojo** para filtrar solo inactivos, o en la **etiqueta ámbar** para filtrar solo *Sin información*.
   - **Garantías (30d)**, **Mantenimientos** y **Unidades Médicas**.
 - Debajo tienes **Estado por Unidad Médica** (clic en cualquier hospital para ver solo sus equipos) y la **Agenda de Alertas** ordenada por urgencia.
+- **Clic en una alerta = ir directo al registro.** Funciona igual en la Agenda y en la campanita:
+  - **Garantía:** se abre *Equipos médicos* mostrando solo ese equipo. Desde ahí puedes abrir su expediente, editarlo o exportarlo a Excel.
+  - **Mantenimiento:** se abre *Mantenimientos* con el historial de ese equipo y la orden de la alerta **resaltada en dorado**.
+  - Arriba de la tabla aparece un aviso **Desde alertas** con el equipo mostrado. Usa **Ver todos los equipos** o **Ver todos los mantenimientos** para regresar a la lista completa. El filtro también se quita solo si cambias cualquier filtro, usas la búsqueda superior o entras a la sección desde el menú lateral.
+  - La alerta abierta queda marcada como vista en la campanita.
 - En la barra superior puedes buscar cualquier equipo por nombre, `NNI` o `SN` sin importar en qué sección estés, y revisar la **campanita** de notificaciones.
 
 ### 2. Levantamiento de Inventarios, Hospitales e Importación CSV
