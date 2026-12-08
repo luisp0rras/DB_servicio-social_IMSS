@@ -1,5 +1,5 @@
 """
-Seguridad de sesiones de SIGEM.
+Seguridad de sesiones.
 
 Este módulo solo usa la biblioteca estándar de Python (más anyio, que ya viene con FastAPI),
 por lo que no agrega dependencias nuevas al proyecto.
